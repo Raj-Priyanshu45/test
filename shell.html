@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101311" />
+    <meta
+      name="description"
+      content="Discover the Halden & Voss Calibre 01, a 41 mm hand-wound tourbillon from the Vallée de Joux. An edition of 88 individually numbered watches."
+    />
+    <title>Calibre 01 Tourbillon — Halden & Voss</title>
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/art/hero.webp" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/display.woff2" crossorigin />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="root"><!--edition--></div>
+    <script>
+      try {
+        if (
+          !location.hash &&
+          !scrollY &&
+          performance.now() < 700 &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          !sessionStorage.getItem('hv-intro') &&
+          sessionStorage.getItem('hv-still') !== '1'
+        ) {
+          const mask = document.createElement('style');
+          mask.id = 'title-guard';
+          mask.textContent = '.hero h1 .mask > * { transform:translateY(105%) }';
+          document.head.append(mask);
+          document.documentElement.dataset.intro = 'armed';
+          setTimeout(() => {
+            if (document.documentElement.dataset.intro === 'armed') {
+              mask.remove();
+              delete document.documentElement.dataset.intro;
+            }
+          }, 850);
+        }
+      } catch {}
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

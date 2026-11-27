@@ -1,0 +1,141 @@
+@font-face {
+  font-family: Playfair;
+  src: url('/fonts/display.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist.woff2') format('woff2');
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  background: #101311;
+  color: #f0ede2;
+  font:
+    16px/1.55 Geist,
+    Arial,
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  width: min(38rem, calc(100% - 3rem));
+  margin: 3rem auto;
+}
+a,
+.folio,
+footer {
+  color: #d6bf94;
+}
+a,
+button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin: 2.5rem 0;
+  border-bottom: 1px solid #555c4e;
+  padding-bottom: 1rem;
+  letter-spacing: 0.13em;
+  font:
+    normal 1rem Georgia,
+    serif;
+}
+.folio,
+footer {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+}
+h1 {
+  font:
+    400 clamp(2.5rem, 8vw, 4.2rem)/1.08 Playfair,
+    Georgia,
+    serif;
+  margin: 0.6rem 0;
+}
+label,
+select,
+input {
+  display: block;
+  width: 100%;
+}
+label {
+  font-size: 0.87rem;
+  margin: 1rem 0 0.35rem;
+}
+input,
+select,
+button {
+  font: inherit;
+  border-radius: 0;
+  padding: 0.65rem;
+  border: 1px solid #868975;
+  color: inherit;
+  background: #191e19;
+  min-height: 44px;
+}
+button {
+  margin: 1.5rem 0;
+  background: #ddc79f;
+  color: #1b1c16;
+  cursor: pointer;
+}
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid #f4c880;
+  outline-offset: 3px;
+}
+.notice {
+  border-left: 2px solid #d6bf94;
+  padding-left: 1rem;
+  color: #c8cabe;
+}
+footer {
+  margin: 2rem 0;
+  border-top: 1px solid #626753;
+  padding-top: 1rem;
+}
+@media print {
+  :root {
+    color-scheme: light;
+    background: white;
+    color: #171a16;
+  }
+  main {
+    width: 100%;
+    margin: 0;
+  }
+  a,
+  button {
+    display: none;
+  }
+  header {
+    margin: 0 0 2rem;
+  }
+  .notice,
+  .folio,
+  footer {
+    color: #383b36;
+  }
+  select,
+  input {
+    appearance: none;
+    color: #171a16;
+    background: white;
+    font-size: 10pt;
+  }
+  header img {
+    background: #101311;
+  }
+}
