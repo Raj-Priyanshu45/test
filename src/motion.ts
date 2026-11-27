@@ -3,13 +3,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { stageState } from './App';
+import { ledgerRadius } from './scene/rail';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 ScrollTrigger.config({ ignoreMobileResize: true });
 const ease = 'power3.out',
   stagger = 0.065;
 const clamp = gsap.utils.clamp(0, 1);
-function intro() {
+function intro(sceneReady: Promise<boolean>) {
   let already = false;
   try {
     already = sessionStorage.getItem('hv-intro') === '1';
@@ -17,6 +18,7 @@ function intro() {
   } catch {}
   if (
     already ||
+    document.hidden ||
     window.scrollY > 60 ||
     location.hash ||
     performance.now() > 1380 ||
@@ -35,8 +37,8 @@ function intro() {
   hand.className = 'loader-hand';
   ring.append(hand);
   document.body.append(seal);
-  let done = 0,
-    closed = false;
+  const completed = new Set<string>();
+  let closed = false;
   const headline = gsap.timeline({ paused: true });
   if (document.documentElement.dataset.intro === 'armed') {
     delete document.documentElement.dataset.intro;
@@ -48,6 +50,11 @@ function intro() {
   const tw = gsap
     .timeline({ paused: true })
     .to(hand, { rotation: 360, duration: 0.8, ease: 'none' });
+  const uncover = () => {
+    if (!seal.isConnected) return;
+    seal.remove();
+    window.dispatchEvent(new Event('hv-curtain-open'));
+  };
   function end() {
     if (closed) return;
     closed = true;
@@ -59,44 +66,48 @@ function intro() {
       clipPath: 'inset(0 0 100% 0)',
       duration: 0.28,
       ease: 'power2.inOut',
-      onComplete: () => seal.remove(),
+      onComplete: uncover,
     });
   }
   const deadline = window.setTimeout(end, Math.max(0, 1400 - performance.now()));
   const hardStop = window.setTimeout(
     () => {
       end();
-      seal.remove();
+      uncover();
     },
     Math.max(0, 1700 - performance.now()),
   );
   const skip = () => {
     end();
-    seal.remove();
+    uncover();
   };
   window.addEventListener('keydown', skip, { once: true });
   window.addEventListener('pointerdown', skip, { once: true });
-  const jobs = [
-    (document.querySelector('.hero-plate') as HTMLImageElement)?.decode(),
-    document.fonts.ready,
-  ];
-  jobs.forEach((job) =>
-    Promise.resolve(job)
-      .catch(() => {})
-      .then(() => {
-        if (closed) return;
-        done++;
-        gsap.to(tw, {
-          progress: done / jobs.length,
-          duration: 0.26,
-          ease: 'sine.inOut',
-          overwrite: true,
-          onComplete: () => {
-            if (done === jobs.length && tw.progress() > 0.99) end();
-          },
-        });
-      }),
-  );
+  const jobs = {
+    poster: document.querySelector<HTMLImageElement>('.hero-plate')!.decode(),
+    fonts: document.fonts.ready,
+    scene: sceneReady,
+  };
+  for (const [name, job] of Object.entries(jobs)) {
+    void job.then((result) => {
+      if (closed) return;
+      if (result === false) {
+        end();
+        return;
+      }
+      completed.add(name);
+      seal.dataset.ready = [...completed].join(' ');
+      gsap.to(tw, {
+        progress: completed.size / 3,
+        duration: 0.26,
+        ease: 'sine.inOut',
+        overwrite: true,
+        onComplete: () => {
+          if (completed.size === 3) end();
+        },
+      });
+    }, end);
+  }
   return () => {
     closed = true;
     clearTimeout(deadline);
@@ -107,10 +118,10 @@ function intro() {
     gsap.killTweensOf(seal);
     tw.kill();
     headline.revert();
-    seal.remove();
+    uncover();
   };
 }
-export function attachMotion(setChapter: (i: number) => void) {
+export function attachMotion(setChapter: (i: number) => void, sceneReady: Promise<boolean>) {
   const root = document.documentElement,
     mm = gsap.matchMedia();
   let lenis: Lenis | null = null;
@@ -146,7 +157,7 @@ export function attachMotion(setChapter: (i: number) => void) {
       }
       if (!short) root.classList.add('chapters-enhanced', wide ? 'motion-pin' : 'native-chapters');
       root.classList.add('motion-active');
-      cleanups.push(intro());
+      cleanups.push(intro(sceneReady));
       if (wide && fine) {
         lenis = new Lenis({
           autoRaf: false,
@@ -315,44 +326,65 @@ export function attachMotion(setChapter: (i: number) => void) {
       const topOf = (selector: string) =>
         document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
       const travel = { fraction: 0 };
-      let anchors: number[] = [],
-        windows: number[][] = [],
+      const sections = [
+        'hero',
+        'movement',
+        'craft',
+        'config',
+        'specs',
+        'wrist',
+        'notes',
+        'reserve',
+      ];
+      let anchors: number[][] = [],
+        starts: number[] = [],
         ledgerCentre = 0,
+        ledgerExit = 0,
         extent = 0;
       const survey = () => {
         extent = ScrollTrigger.maxScroll(window);
-        const config = topOf('#configure'),
+        const craft = topOf('#craft'),
+          config = topOf('#configure'),
+          specs = topOf('#specifications'),
+          wrist = topOf('#wrist'),
+          notes = topOf('.voices'),
           reserve = topOf('#reserve');
         const ledger = document.querySelector('.ledger-window')!.getBoundingClientRect();
         ledgerCentre = scrollY + ledger.top + ledger.height * 0.49;
-        anchors = [0, driver.start, driver.end, config, reserve];
-        windows = [
-          [0, topOf('.numbers')],
-          [topOf('#movement'), topOf('#craft')],
-          [config, topOf('#specifications')],
-          [reserve, topOf('footer')],
+        ledgerExit =
+          ledgerCentre + Math.max(ledger.height / 2, ledgerRadius(innerWidth, innerHeight));
+        starts = [0, topOf('#movement'), craft, config, specs, wrist, notes, reserve];
+        anchors = [
+          [0, 0],
+          [driver.start, 1],
+          [driver.end, 2],
+          [craft - innerHeight * 0.28, 2.25],
+          [rails.get('craft')?.end ?? config - innerHeight * 0.65, 2.72],
+          [config, 3],
+          [Math.max(config + 1, specs - innerHeight * 0.8), 3],
+          [specs, 3.32],
+          [wrist - innerHeight * 0.36, 3.62],
+          [notes - innerHeight * 0.5, 3.8],
+          [reserve, 4],
         ];
+        for (let index = 1; index < anchors.length; index++)
+          anchors[index][0] = Math.max(anchors[index - 1][0] + 1, anchors[index][0]);
       };
       const readWorld = () => {
         if (!anchors.length) return;
         const position = travel.fraction * extent;
         let index = 1;
-        while (index < anchors.length - 1 && position > anchors[index]) index++;
-        stageState.rail =
-          index -
-          1 +
-          clamp((position - anchors[index - 1]) / Math.max(1, anchors[index] - anchors[index - 1]));
+        while (index < anchors.length - 1 && position > anchors[index][0]) index++;
+        const [from, first] = anchors[index - 1],
+          [to, last] = anchors[index];
+        stageState.rail = first + (last - first) * clamp((position - from) / (to - from));
         const centre = position + innerHeight * 0.5;
         stageState.ledgerY = 1 - (2 * (ledgerCentre - position)) / innerHeight;
-        const activeWindow = windows.findIndex(([start, end]) => centre >= start && centre < end);
-        stageState.section = ['hero', 'movement', 'config', 'reserve'][activeWindow] || '';
-        if (activeWindow === 0) stageState.offsetY = (2 * position) / innerHeight;
-        else if (activeWindow >= 0) {
-          const [start, end] = windows[activeWindow];
-          stageState.offsetY =
-            (2 * (Math.min(0, position - start) + Math.max(0, position + innerHeight - end))) /
-            innerHeight;
-        }
+        const next = starts.findIndex((start) => start > centre);
+        stageState.section =
+          stageState.rail === 4 && position > ledgerExit
+            ? ''
+            : sections[next < 0 ? sections.length - 1 : Math.max(0, next - 1)];
       };
       survey();
       gsap.fromTo(

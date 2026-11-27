@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   code,
   finishNames,
@@ -137,18 +137,28 @@ export function ShareTools({ selection, piece }: { selection: Selection; piece: 
     </div>
   );
 }
-export function Crown({ update }: { update: (turns: number) => void }) {
+const turnsForHours = (hours: number) =>
+  6 * (1 - Math.sqrt(1 - Math.min(72, Math.max(0, hours)) / 72));
+type CrownDrive = { winding: number; windCrown: ((turns: number) => void) | null };
+export function Crown({ drive }: { drive: CrownDrive }) {
   const [hours, setHours] = useState(0);
-  const last = useRef(0);
-  function wind(value: number) {
-    const next = Math.max(0, Math.min(72, Math.round(value)));
-    const turns = 6 * (1 - Math.sqrt(1 - next / 72));
-    if (Math.floor(turns * 12) !== Math.floor(last.current * 12))
-      window.dispatchEvent(new Event('hv-ratchet'));
-    last.current = turns;
-    setHours(next);
-    update(turns);
-  }
+  const wind = useCallback(
+    (value: number) => {
+      const turns = Math.min(6, Math.max(0, value));
+      if (Math.floor(turns * 12) !== Math.floor(drive.winding * 12))
+        window.dispatchEvent(new Event('hv-ratchet'));
+      drive.winding = turns;
+      setHours(turns === 6 ? 72 : Math.min(71, Math.round(72 * (1 - (1 - turns / 6) ** 2))));
+    },
+    [drive],
+  );
+  useEffect(() => {
+    drive.windCrown = wind;
+    wind(drive.winding);
+    return () => {
+      drive.windCrown = null;
+    };
+  }, [drive, wind]);
   return (
     <div className="wind-control" data-cursor="Drag">
       <label htmlFor="wind-crown">
@@ -163,31 +173,45 @@ export function Crown({ update }: { update: (turns: number) => void }) {
         value={hours}
         aria-valuenow={hours}
         aria-valuetext={hours === 72 ? '72 hours, fully wound' : `${hours} hours of reserve`}
-        onChange={(event) => wind(+event.target.value)}
+        onChange={(event) => wind(turnsForHours(+event.target.value))}
         onPointerDown={(event) => {
           event.preventDefault();
           event.currentTarget.focus({ preventScroll: true });
           event.currentTarget.setPointerCapture(event.pointerId);
           const rect = event.currentTarget.getBoundingClientRect();
           const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-          wind(72 * (1 - (1 - fraction) ** 2));
+          wind(6 * fraction);
         }}
         onPointerMove={(event) => {
           if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
           const rect = event.currentTarget.getBoundingClientRect();
           const fraction = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-          wind(72 * (1 - (1 - fraction) ** 2));
+          wind(6 * fraction);
         }}
         onKeyDown={(event) => {
           if (['Enter', ' '].includes(event.key)) {
             event.preventDefault();
-            wind(hours + 6);
+            wind(turnsForHours(hours + 6));
           }
         }}
       />
       <small>
-        {hours === 72 ? 'Firm stop · fully wound' : 'Drag to wind, or use the arrow keys.'}
+        {hours === 72 ? 'Firm stop · fully wound' : 'Slide the gauge or use the arrow keys.'}
+        {hours < 72 && <span className="grip-hint"> On the watch, stroke the crown upwards.</span>}
       </small>
+    </div>
+  );
+}
+const studyLabels = {
+  craft: 'I / Assembled study',
+  flank: 'II / Case flank',
+  wrist: 'III / Lug profile',
+};
+export function FolioRegister({ view }: { view: keyof typeof studyLabels }) {
+  return (
+    <div className="folio-register" aria-hidden="true">
+      <img src={`/art/study-${view}.webp`} alt="" width="820" height="820" loading="lazy" />
+      <span className="micro">{studyLabels[view]}</span>
     </div>
   );
 }
@@ -198,6 +222,7 @@ export function Wrist() {
     diameter = (cm * 20) / (Math.PI * (3 * (1 + ratio) - Math.sqrt((3 + ratio) * (1 + 3 * ratio))));
   return (
     <section className="wrist section" id="wrist">
+      <FolioRegister view="wrist" />
       <div className="wrap wrist-grid">
         <div>
           <div className="eyebrow">

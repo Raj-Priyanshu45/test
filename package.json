@@ -10,6 +10,7 @@
     "art": "node tools/art.mjs",
     "art:watch": "node tools/capture-plates.mjs",
     "review": "node tools/review.mjs",
+    "qa:hardware": "node tools/qa-hardware.mjs",
     "qa": "node tools/qa-build.mjs && node --experimental-strip-types tools/qa.mjs && node --experimental-strip-types tools/qa-collector.mjs"
   },
   "dependencies": {

@@ -1,0 +1,201 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "contrast": 9.34,
+    "whiteField": [
+      5.62,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      12.68,
+      8.95,
+      8.52
+    ],
+    "liveText": [
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      12.84,
+      8.95,
+      8.52
+    ],
+    "chapters": [
+      "ESCAPEMENT",
+      "BALANCE",
+      "TOURBILLON",
+      "POWER RESERVE"
+    ],
+    "craft": [
+      {
+        "left": 2120.390625,
+        "scrollLeft": 0,
+        "width": 660,
+        "transform": "translate(-678px, 0px)",
+        "scrollY": 4591,
+        "current": "02 / 05"
+      },
+      {
+        "left": 1442.390625,
+        "scrollLeft": 0,
+        "width": 660,
+        "transform": "translate(-1356px, 0px)",
+        "scrollY": 5269,
+        "current": "03 / 05"
+      },
+      {
+        "left": 764.390625,
+        "scrollLeft": 0,
+        "width": 660,
+        "transform": "translate(-2034px, 0px)",
+        "scrollY": 5947,
+        "current": "04 / 05"
+      },
+      {
+        "left": 86.390625,
+        "scrollLeft": 0,
+        "width": 660,
+        "transform": "translate(-2712px, 0px)",
+        "scrollY": 6625,
+        "current": "05 / 05"
+      }
+    ],
+    "reloadDrift": 0
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "contrast": 9.34,
+    "whiteField": [
+      9.34,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      13.04,
+      8.95,
+      8.52
+    ],
+    "liveText": [
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      13.04,
+      8.95,
+      8.52
+    ],
+    "chapters": [
+      "ESCAPEMENT",
+      "BALANCE",
+      "TOURBILLON",
+      "POWER RESERVE"
+    ],
+    "craft": [
+      {
+        "left": 1620.4375,
+        "scrollLeft": 0,
+        "width": 502,
+        "transform": "translate(-520px, 0px)",
+        "scrollY": 3863,
+        "current": "02 / 05"
+      },
+      {
+        "left": 1100.4375,
+        "scrollLeft": 0,
+        "width": 502,
+        "transform": "translate(-1040px, 0px)",
+        "scrollY": 4383,
+        "current": "03 / 05"
+      },
+      {
+        "left": 581.4375,
+        "scrollLeft": 0,
+        "width": 502,
+        "transform": "translate(-1559px, 0px)",
+        "scrollY": 4902,
+        "current": "04 / 05"
+      },
+      {
+        "left": 61.4375,
+        "scrollLeft": 0,
+        "width": 502,
+        "transform": "translate(-2079px, 0px)",
+        "scrollY": 5422,
+        "current": "05 / 05"
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "contrast": 9.34,
+    "whiteField": [
+      9.34,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.31,
+      8.95,
+      8.52
+    ],
+    "liveText": [
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.52,
+      8.31,
+      8.95,
+      8.52
+    ],
+    "chapters": [
+      "ESCAPEMENT",
+      "BALANCE",
+      "TOURBILLON",
+      "POWER RESERVE"
+    ],
+    "craft": [
+      {
+        "left": 707.375,
+        "scrollLeft": 229,
+        "width": 211,
+        "transform": "",
+        "scrollY": 1438,
+        "current": "02 / 05"
+      },
+      {
+        "left": 479.375,
+        "scrollLeft": 457,
+        "width": 211,
+        "transform": "",
+        "scrollY": 1438,
+        "current": "03 / 05"
+      },
+      {
+        "left": 250.375,
+        "scrollLeft": 686,
+        "width": 211,
+        "transform": "",
+        "scrollY": 1438,
+        "current": "04 / 05"
+      },
+      {
+        "left": 22.375,
+        "scrollLeft": 914,
+        "width": 211,
+        "transform": "",
+        "scrollY": 1438,
+        "current": "05 / 05"
+      }
+    ]
+  }
+]

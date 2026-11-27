@@ -637,5 +637,5 @@ export function buildWatch() {
     for (const texture of [...maps.values(), leatherMap, weaveMap, normal, stamp])
       texture.dispose();
   }
-  return { root, configure, engrave, pose, dispose };
+  return { root, crown: winder, configure, engrave, pose, dispose };
 }

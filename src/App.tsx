@@ -17,19 +17,19 @@ import {
   type Selection,
 } from './content';
 import { endpoint } from './requests';
-import { PieceFields, ShareTools, Crown, Wrist, Tilt } from './collector';
+import { PieceFields, ShareTools, Crown, Wrist, Tilt, FolioRegister } from './collector';
 import { PerfPanel } from './perf';
 
 export const stageState = {
   progress: 0,
   rail: 0,
-  offsetY: 0,
   ledgerY: 0,
   flip: false,
   studio: false,
   piece: '01',
   initials: '',
   winding: 0,
+  windCrown: null as ((turns: number) => void) | null,
   tilt: [0, 0],
   section: 'hero',
   selection: standard,
@@ -41,7 +41,10 @@ export const stageState = {
 const orient = (x: number, y: number) => {
   stageState.tilt = [x, y];
 };
-const Scene = lazy(() => import('./scene/WatchScene'));
+const importScene = () => import('./scene/WatchScene');
+let sceneModule: ReturnType<typeof importScene> | undefined;
+const loadScene = () => (sceneModule ??= importScene());
+const Scene = lazy(loadScene);
 function Icon({ kind = 'arrow', size = 18 }: { kind?: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
     arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
@@ -427,13 +430,7 @@ function Movement({ chapter, setChapter }: { chapter: number; setChapter: (i: nu
                   <span className="micro">{name}</span>
                   <h3>{title}</h3>
                   <p>{copy}</p>
-                  {i === 3 && (
-                    <Crown
-                      update={(turns) => {
-                        stageState.winding = turns;
-                      }}
-                    />
-                  )}
+                  {i === 3 && <Crown drive={stageState} />}
                 </article>
               ))}
             </div>
@@ -479,6 +476,7 @@ function Craft() {
     <section id="craft" tabIndex={-1} className="craft section">
       <div className="craft-stick">
         <Exposure />
+        <FolioRegister view="craft" />
         <div className="wrap">
           <div className="section-head">
             <div>
@@ -732,6 +730,7 @@ function Specs() {
   return (
     <section id="specifications" className="specs section">
       <Exposure />
+      <FolioRegister view="flank" />
       <div className="wrap">
         <Label>04 / Technical dossier</Label>
         <h2>
@@ -931,37 +930,39 @@ function Reserve({
       <Exposure />
       <div className="wrap reserve-grid">
         <div>
-          <Label>05 / The allocation</Label>
-          <h2>
-            Reserve <em>yours.</em>
-          </h2>
-          <p>
-            Each caseback carries a number from 01 to 88. Leave your preferred configuration with
-            the atelier, or arrange a private viewing in the Vallée de Joux.
-          </p>
-          <p className="origin-note">
-            Luc Halden cut dials in Le Sentier for nineteen years before he and finisher Élise Voss
-            signed their first movement together. Their bench faces north: a polished edge is easier
-            to read in steady light.
-          </p>
-          <div className="allocation">
-            <span>63 of 88 remaining</span>
-            <i />
+          <div className="ledger-copy">
+            <Label>05 / The allocation</Label>
+            <h2>
+              Reserve <em>yours.</em>
+            </h2>
+            <p>
+              Each caseback carries a number from 01 to 88. Leave your preferred configuration with
+              the atelier, or arrange a private viewing in the Vallée de Joux.
+            </p>
+            <p className="origin-note">
+              Luc Halden cut dials in Le Sentier for nineteen years before he and finisher Élise
+              Voss signed their first movement together. Their bench faces north: a polished edge is
+              easier to read in steady light.
+            </p>
+            <div className="allocation">
+              <span>63 of 88 remaining</span>
+              <i />
+            </div>
+            <a
+              className="text-link"
+              href="/enquiry.html#viewing"
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                setStatus('idle');
+                setError('');
+                setIntent('Private viewing');
+                document.getElementById('request-form')?.focus();
+              }}
+            >
+              Book a private viewing <Icon kind="diagonal" size={15} />
+            </a>
           </div>
-          <a
-            className="text-link"
-            href="/enquiry.html#viewing"
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              setStatus('idle');
-              setError('');
-              setIntent('Private viewing');
-              document.getElementById('request-form')?.focus();
-            }}
-          >
-            Book a private viewing <Icon kind="diagonal" size={15} />
-          </a>
           <figure className="ledger-window">
             <img
               src={proof(s)}
@@ -1191,13 +1192,30 @@ export default function App() {
       getBattery?: () => Promise<Battery>;
     };
     const connection = device.connection;
+    let settleScene!: (loaded: boolean) => void;
+    const sceneReady = new Promise<boolean>((resolve) => {
+      settleScene = resolve;
+    });
     let disposed = false,
       cleanup: (() => void) | undefined,
       timer = 0,
       revision = 0;
     let battery: Battery | undefined;
+    let admitted = false,
+      motionAttached = false;
+    const showScene = () => {
+      if (
+        !disposed &&
+        motionAttached &&
+        admitted &&
+        !document.hidden &&
+        !document.querySelector('.loader-seal')
+      )
+        setLive(true);
+    };
     const update = () => {
       const generation = ++revision;
+      admitted = false;
       clearTimeout(timer);
       if (
         connection?.saveData ||
@@ -1205,6 +1223,7 @@ export default function App() {
         (battery && !battery.charging && battery.level < 0.2)
       ) {
         setLive(false);
+        settleScene(false);
         return;
       }
       if (document.hidden) return;
@@ -1213,19 +1232,33 @@ export default function App() {
         .then(() => {
           if (!disposed && generation === revision)
             timer = window.setTimeout(() => {
-              if (!disposed && generation === revision && !document.hidden) setLive(true);
-            }, 440);
+              if (disposed || generation !== revision || document.hidden) return;
+              void loadScene().then(
+                () => {
+                  if (disposed || generation !== revision) return;
+                  admitted = true;
+                  settleScene(true);
+                  showScene();
+                },
+                () => settleScene(false),
+              );
+            }, 0);
         });
     };
     const start = requestAnimationFrame(() => {
       update();
       import('./motion')
         .then(({ attachMotion }) => {
-          if (!disposed) cleanup = attachMotion(setChapter);
+          if (!disposed) {
+            cleanup = attachMotion(setChapter, sceneReady);
+            motionAttached = true;
+            showScene();
+          }
         })
         .catch(() => {});
     });
     connection?.addEventListener?.('change', update);
+    window.addEventListener('hv-curtain-open', showScene);
     document.addEventListener('visibilitychange', update);
     void device
       .getBattery?.()
@@ -1239,8 +1272,10 @@ export default function App() {
       .catch(() => {});
     return () => {
       disposed = true;
+      settleScene(false);
       cancelAnimationFrame(start);
       clearTimeout(timer);
+      window.removeEventListener('hv-curtain-open', showScene);
       connection?.removeEventListener?.('change', update);
       document.removeEventListener('visibilitychange', update);
       battery?.removeEventListener('chargingchange', update);

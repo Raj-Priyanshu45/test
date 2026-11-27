@@ -4,7 +4,8 @@ import sharp from 'sharp';
 import { mkdir, writeFile } from 'node:fs/promises';
 
 const round = process.argv[2] ?? 'before';
-if (!['before', 'after', 'final'].includes(round)) throw Error('Expected before, after or final.');
+if (!['before', 'after', 'final', 'proof'].includes(round))
+  throw Error('Expected before, after, final or proof.');
 const directory = `.qa/review/${round}`;
 await mkdir(directory, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' }),
@@ -79,6 +80,10 @@ try {
           .evaluate((button) => button.click());
         await shoot(`chapter-${index + 1}`, 'movement');
       }
+      if (round === 'proof') {
+        await stop('#craft');
+        await shoot('craft', 'craft');
+      }
       for (const [index, name] of ['titanium', 'rose', 'dlc'].entries()) {
         await page
           .locator('[name=finish-0]')
@@ -95,8 +100,12 @@ try {
       await stop('#config-art');
       await page.waitForTimeout(850);
       await shoot('engraving', 'config');
+      if (round === 'proof') {
+        await stop('#specifications');
+        await shoot('dossier', 'specs');
+      }
       await stop('#wrist');
-      await shoot('wrist');
+      await shoot('wrist', 'wrist');
       await stop('#reserve');
       await shoot('reserve', 'reserve');
       const tiles = await Promise.all(
@@ -109,7 +118,14 @@ try {
           top: Math.floor(index / 3) * 230,
         })),
       );
-      await sharp({ create: { width: 900, height: 920, channels: 3, background: '#0e110e' } })
+      await sharp({
+        create: {
+          width: 900,
+          height: Math.ceil(files.length / 3) * 230,
+          channels: 3,
+          background: '#0e110e',
+        },
+      })
         .composite(tiles)
         .jpeg({ quality: 90 })
         .toFile(`${directory}/${width}-contact.jpg`);

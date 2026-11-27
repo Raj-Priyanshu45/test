@@ -1,0 +1,38 @@
+[
+  {
+    "width": 1024,
+    "height": 768,
+    "name": "craft",
+    "changedFraction": 0.232390646756614
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "name": "specs",
+    "changedFraction": 0.19898449128535076
+  },
+  {
+    "width": 1024,
+    "height": 768,
+    "name": "wrist",
+    "changedFraction": 0.1928026119940462
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "name": "wrist",
+    "changedFraction": 0.10707331042382588
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "name": "specs",
+    "changedFraction": 0.11337342497136312
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "name": "craft",
+    "changedFraction": 0.11257159221076747
+  }
+]

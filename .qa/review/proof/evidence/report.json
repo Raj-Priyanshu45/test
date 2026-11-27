@@ -1,0 +1,138 @@
+{
+  "metrics": {
+    "browser": "158.0.8127.18",
+    "hero": {
+      "scale": "0.84",
+      "quality": "low",
+      "pose": "hero",
+      "calls": "80",
+      "triangles": "46522"
+    },
+    "coldLoads": [
+      {
+        "lcp": 756,
+        "cls": 0,
+        "shifts": [],
+        "element": "IMG"
+      },
+      {
+        "lcp": 760,
+        "cls": 0,
+        "shifts": [],
+        "element": "IMG"
+      },
+      {
+        "lcp": 756,
+        "cls": 0,
+        "shifts": [],
+        "element": "IMG"
+      }
+    ],
+    "fast4g": {
+      "lcp": 756,
+      "cls": 0,
+      "shifts": [],
+      "element": "IMG"
+    },
+    "lazy3dGzipBytes": 225490,
+    "pre3dGzipBytes": 118262,
+    "lostContextsAfterUnmount": 10
+  },
+  "results": [
+    {
+      "name": "Gear pitch, tooth phase and opposite tangential velocities at every mesh",
+      "passed": true
+    },
+    {
+      "name": "Live hero WebGL and initial desktop portrait",
+      "passed": true
+    },
+    {
+      "name": "Pinned movement chapters, camera, reverse scroll and narrow landscape resize",
+      "passed": true
+    },
+    {
+      "name": "Five craft panels including the last panel",
+      "passed": true
+    },
+    {
+      "name": "Live configurator and graphics context loss / restoration",
+      "passed": true
+    },
+    {
+      "name": "Session motion switch tears down pins, restores artwork and survives reload",
+      "passed": true
+    },
+    {
+      "name": "Save-data mode avoids the 3D chunk",
+      "passed": true
+    },
+    {
+      "name": "Slow connection keeps the poster; sound, header, cursor and marquee controls still work",
+      "passed": true
+    },
+    {
+      "name": "Reduced motion reads every chapter and all 36 configurations",
+      "passed": true
+    },
+    {
+      "name": "Keyboard comparison and request validation, reservation, viewing, download",
+      "passed": true
+    },
+    {
+      "name": "WCAG A/AA automated scan on the reduced-motion edition",
+      "passed": true
+    },
+    {
+      "name": "Phone navigation, Escape, native craft controls and 320px reflow",
+      "passed": true
+    },
+    {
+      "name": "Disabled JavaScript, blocked entry and no-WebGL fallbacks",
+      "passed": true
+    },
+    {
+      "name": "Cold fast-4G static hero LCP and layout shifts",
+      "passed": true
+    },
+    {
+      "name": "Initial JS gzip budget",
+      "passed": true
+    },
+    {
+      "name": "Runtime component error preserves the printable, script-free reservation path",
+      "passed": true
+    },
+    {
+      "name": "Hosted form: failed POST keeps data; successful retry sends the chosen viewing and finish",
+      "passed": true
+    },
+    {
+      "name": "System motion switches release ten WebGL contexts and resume once per mount",
+      "passed": true
+    },
+    {
+      "name": "High and medium depth/finishing paths on SwiftShader with emulated capability hints",
+      "passed": true
+    },
+    {
+      "name": "Bundled scroll audit at desktop, phone and reduced motion",
+      "passed": true
+    },
+    {
+      "name": "No unexpected browser exceptions or console errors",
+      "passed": true
+    },
+    {
+      "name": "firefox 159.0: calm edition, native choices and enquiry",
+      "passed": true
+    }
+  ],
+  "issues": [],
+  "notRun": [
+    {
+      "engine": "webkit",
+      "reason": "Error: browserType.launch: \n╔══════════════════════════════════════════════════════╗\n║ Host system is missing dependencies to run browsers. ║\n║ Missing libraries:                                   ║\n║     libgstreamer-1.0.so.0                            ║\n║     libgtk-4.so.1                                    ║\n║     libpangocairo-1.0.so.0                           ║\n║     libpango-1.0.so.0                                ║\n║     libharfbuzz.so.0                                 ║\n║     libgdk_pixbuf-2.0.so.0                           ║\n║     libcairo-gobject.so.2                            ║\n║     libcairo.so.2                                    ║\n║     libvulkan.so.1                                   ║\n║     libgraphene-1.0.so.0                             ║\n║     libicudata.so.74                                 ║\n║     libicui18n.so.74                                 ║\n║     libatomic.so.1                                   ║\n║     libicuuc.so.74                                   ║\n║     libxml2.so.2                                     ║\n║     libxslt.so.1                                     ║\n║     liblcms2.so.2                                    ║\n║     libopus.so.0                                     ║\n║     libgstallocators-1.0.so.0                        ║\n║     libgstapp-1.0.so.0                               ║\n║     libgstbase-1.0.so.0                              ║\n║     libgstpbutils-1.0.so.0                           ║\n║     libgstaudio-1.0.so.0                             ║\n║     libgsttag-1.0.so.0                               ║\n║     libgstvideo-1.0.so.0                             ║\n║     libgstgl-1.0.so.0                                ║\n║     libgstcodecparsers-1.0.so.0                      ║\n║     libgstfft-1.0.so.0                               ║\n║     libwebpdemux.so.2                                ║\n║     libavif.so.16                                    ║\n║     libharfbuzz-icu.so.0                             ║\n║     libepoxy.so.0               "
+    }
+  ]
+}

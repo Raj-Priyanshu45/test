@@ -1550,9 +1550,16 @@ summary:focus-visible {
   padding-top: env(safe-area-inset-top);
 }
 .edition-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.25fr);
+  width: clamp(11.4rem, 54vw, 16rem);
+  max-width: 67%;
   align-items: center;
-  gap: clamp(10px, 2vw, 28px);
+  column-gap: clamp(4px, 1vw, 12px);
+}
+.edition-controls > button:last-child {
+  grid-column: 3;
+  justify-self: end;
 }
 .edition-controls button:disabled {
   color: var(--soft);
@@ -1584,7 +1591,19 @@ main,
   position: relative;
   z-index: 1;
 }
-html[data-world] :is(.hero, .movement, .move-art, .configure, .config-art, .reserve) {
+html[data-world]
+  :is(
+    .hero,
+    .movement,
+    .move-art,
+    .configure,
+    .config-art,
+    .craft,
+    .specs,
+    .wrist,
+    .voices,
+    .reserve
+  ) {
   background: transparent;
 }
 html[data-world] .hero-field {
@@ -1599,17 +1618,17 @@ html[data-world] .gallery-frame:before {
 .hero-copy,
 .move-copy,
 .config-options,
-.reserve-grid > :first-child {
+.ledger-copy {
   position: relative;
   isolation: isolate;
 }
-html[data-world]
-  :where(.hero-copy, .move-copy, .config-options, .reserve-grid > :first-child):before {
+html[data-world] :where(.hero-copy, .move-copy, .config-options, .ledger-copy):before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -12% -5%;
-  background: radial-gradient(ellipse closest-side, #111512e8 45%, #1115129c 85%, transparent 125%);
+  inset: -0.6rem -1.15rem;
+  background: #131814;
+  border-inline-start: 1px solid #424639;
   pointer-events: none;
 }
 .request-box {
@@ -1817,14 +1836,6 @@ body:before {
   background: #161c17;
   padding: 0.37rem 0.55rem;
 }
-html[data-world] .reserve-grid > :first-child:before {
-  inset: -4% -3% 31%;
-  background: linear-gradient(90deg, #111512ed 75%, transparent);
-}
-html[data-world] .move-copy:before {
-  inset: -8% -6%;
-  background: linear-gradient(90deg, #101511fa 0%, #111612ef 86%, #11161200);
-}
 .engraving-proof {
   width: max-content;
   max-width: 95%;
@@ -1866,17 +1877,9 @@ html[data-world] .move-copy:before {
   text-decoration: underline;
 }
 @media (max-width: 760px) {
-  html[data-world] .move-copy:before {
-    inset: -1.3rem calc(-1 * var(--pad)) -1rem;
-    background: linear-gradient(#111512f5 0%, #111512fa 94%, #111512c4);
-  }
-  html[data-world] .hero-copy:before {
-    inset: -2rem calc(-1 * var(--pad)) -0.4rem;
-    background: linear-gradient(#111512f7 90%, #111512dc);
-  }
-  html[data-world] .reserve-grid > :first-child:before {
-    background: #151a15ed;
-    bottom: 36%;
+  html[data-world] :is(.move-copy, .hero-copy, .config-options, .ledger-copy):before {
+    inset: -0.5rem calc(-1 * var(--pad));
+    border: 0;
   }
   .ledger-window {
     height: 160px;
@@ -1917,7 +1920,123 @@ html:not(.edition-ready) :is(.share-tools, .sheet-link, .flip-link, .wind-contro
   .config-art {
     order: -2;
   }
-  html[data-world] .config-options {
-    background: #121613f5;
+}
+.craft-stick,
+.specs,
+.wrist,
+.voices {
+  --folio-edge: 64vw;
+  --plate-width: min(49vw, 660px);
+  position: relative;
+  isolation: isolate;
+}
+.craft-stick > .wrap,
+.specs > .wrap,
+.wrist > .wrap,
+.voices > .wrap {
+  width: calc(var(--folio-edge) - var(--pad) * 1.5);
+  margin-inline: var(--pad) 0;
+}
+.craft-view,
+.voice-window {
+  width: var(--folio-edge);
+}
+.craft-panel {
+  flex-basis: var(--plate-width);
+}
+.craft-view:after {
+  flex-basis: max(0px, calc(var(--folio-edge) - var(--plate-width) - 2 * var(--pad) - 18px));
+}
+html[data-world] :is(.craft-stick, .specs, .wrist, .voices):before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--folio-edge);
+  background: #171d18;
+  border-inline-end: 1px solid var(--line);
+  pointer-events: none;
+  z-index: -1;
+}
+.folio-register {
+  position: absolute;
+  inset-inline: var(--folio-edge) 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+.folio-register img {
+  width: 100%;
+  height: min(43svh, 30vw);
+  object-fit: contain;
+}
+.folio-register .micro,
+html[data-world] :is(.figure-note, .plate-caption, .hero-foot) {
+  background: #171c18;
+}
+.folio-register .micro {
+  display: inline-block;
+  padding: 0.4rem;
+  color: var(--gold);
+}
+.grip-hint {
+  display: none;
+}
+html[data-scene='movement'] .grip-hint {
+  display: inline;
+}
+.crown-grip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 48px;
+  height: 48px;
+  z-index: 4;
+  border: 1px dashed #cab692a8;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.crown-grip[data-grip] {
+  cursor: grabbing;
+  border-style: solid;
+}
+.spec-grid,
+.wrist-grid {
+  column-gap: clamp(18px, 2.5vw, 46px);
+}
+@media (max-width: 1150px) {
+  .spec-grid,
+  .wrist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .craft-stick,
+  .specs,
+  .wrist,
+  .voices {
+    --folio-edge: 67vw;
+    --plate-width: 54vw;
+  }
+  .craft .section-head,
+  .voice-head {
+    flex-wrap: wrap;
+  }
+  .craft .gallery-controls {
+    margin-bottom: 0.8rem;
+  }
+  .folio-register .micro {
+    font-size: 8px;
+    letter-spacing: 0.07em;
+  }
+  .specs th,
+  .specs td {
+    overflow-wrap: anywhere;
+  }
+  .specs h2,
+  .wrist h2,
+  .craft h2 {
+    font-size: clamp(32px, 8.5vw, 58px);
   }
 }

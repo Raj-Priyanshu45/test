@@ -39,7 +39,7 @@ async function heroContrast(page) {
         };
       }),
     );
-  const hidden = await page.addStyleTag({ content: '.hero-copy{visibility:hidden!important}' });
+  const hidden = await page.addStyleTag({ content: '.hero-copy > *{visibility:hidden!important}' });
   try {
     let worst = Infinity;
     for (const side of [0.2, 0.8]) {
@@ -68,6 +68,17 @@ async function heroContrast(page) {
     return +worst.toFixed(2);
   } finally {
     await hidden.evaluate((element) => element.remove());
+  }
+}
+async function whiteField(page, measure) {
+  const field = await page.addStyleTag({
+    content:
+      '.scene-shell:after{content:"";position:absolute;inset:0;background:white;pointer-events:none}',
+  });
+  try {
+    return await measure();
+  } finally {
+    await field.evaluate((node) => node.remove());
   }
 }
 async function textContrast(page, selector) {
@@ -135,6 +146,7 @@ try {
       isMobile: width < 500,
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(45000);
     await page.goto(address);
     await page.waitForSelector('html[data-scene=hero]', { timeout: 30000 });
     await page.waitForTimeout(1250);
@@ -142,6 +154,7 @@ try {
       width,
       height,
       contrast: await heroContrast(page),
+      whiteField: [await whiteField(page, () => heroContrast(page))],
       liveText: [],
       chapters: [],
       craft: [],
@@ -157,6 +170,9 @@ try {
       await page.waitForTimeout(400);
       measurement.chapters.push(await page.locator('.chapter.current .micro').innerText());
       measurement.liveText.push(await textContrast(page, '.chapter.current p'));
+      measurement.whiteField.push(
+        await whiteField(page, () => textContrast(page, '.chapter.current p')),
+      );
       await page.screenshot({ path: `.qa/poses/${width}-chapter-${index + 1}.png` });
     }
     if (width === 1440) {
@@ -196,10 +212,19 @@ try {
     report.push(measurement);
     const last = measurement.craft.at(-1).left;
     assert.ok(last >= -2 && last < width * 0.16, `Last plate at ${last}px, viewport ${width}px`);
-    for (const selector of ['.config-options > p', '.reserve .origin-note']) {
-      await page.locator(selector).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    for (const selector of [
+      '.config-options > p',
+      '.specs td:last-child',
+      '.wrist .wrist-dims',
+      '.reserve .origin-note',
+    ]) {
+      await page
+        .locator(selector)
+        .first()
+        .evaluate((node) => node.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(300);
       measurement.liveText.push(await textContrast(page, selector));
+      measurement.whiteField.push(await whiteField(page, () => textContrast(page, selector)));
     }
     await context.close();
   }

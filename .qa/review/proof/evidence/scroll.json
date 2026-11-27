@@ -1,0 +1,38 @@
+[
+  {
+    "profile": "desktop",
+    "pageHeight": 11233,
+    "frames": 318,
+    "avgMs": 181.5,
+    "p95Ms": 433.3,
+    "longTasks": 7,
+    "overflowX": false,
+    "hasCanvas": true,
+    "consoleIssues": [],
+    "failedRequests": []
+  },
+  {
+    "profile": "mobile",
+    "pageHeight": 7590,
+    "frames": 426,
+    "avgMs": 61.5,
+    "p95Ms": 150,
+    "longTasks": 4,
+    "overflowX": false,
+    "hasCanvas": true,
+    "consoleIssues": [],
+    "failedRequests": []
+  },
+  {
+    "profile": "desktop-reduced",
+    "pageHeight": 6960,
+    "frames": 662,
+    "avgMs": 16.7,
+    "p95Ms": 16.7,
+    "longTasks": 0,
+    "overflowX": false,
+    "hasCanvas": true,
+    "consoleIssues": [],
+    "failedRequests": []
+  }
+]

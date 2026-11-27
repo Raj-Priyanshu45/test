@@ -1,5 +1,7 @@
 # Calibre 01 · frame review
 
+**Historical self-assessment of an earlier layout, not independent evidence or a release score.** Use `docs/review.md` for the open reviewer tasks. Do not apply these numbers to the unscored follow-up proofs.
+
 Three production capture rounds, each with 12 scroll/interaction poses at three viewport sizes. `.qa/review/{before,after,final}/` contains native-resolution WebP copies, three contact sheets per round, and pose manifests. The original lossless PNGs remain alongside them locally; only the compact copies are included in the repository. These are live Chromium/SwiftShader frames, not the poster studio or a mock. The clock runs during capture. No DOM visibility assertion was used as a visual score.
 
 The six digits in each grade are **focal clarity / depth and light / type legibility / spacing / plausible motion state / freedom from cheap-looking artifacts**, each from 0 (broken) to 5 (strong). Each cell reads **before → after → final**. `=` repeats the previous grade. These are editorial judgments from comparing raster compositions, luminance reductions, detail crops and the sequence, not measured accessibility grades or a human art director’s approval.

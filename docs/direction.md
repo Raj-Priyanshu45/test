@@ -23,15 +23,15 @@ Warm ivory display type and a champagne italic share the page with compact grote
 
 | Section | Scroll range | Scene / media | Entry | Hold | Exit | Portrait | Still edition |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Frontispiece | Opening spread | One dial under a long strip light | A seconds ring records actual font and plate readiness | Hands show local time | Camera aligns to six | Dial below title; ink scrim | Same model photographed at 10:09 |
+| Frontispiece | Opening spread | One dial under a long strip light | Ring records poster decode, fonts and the eligible scene import; never invents transfer percentages | Hands show local time | Camera aligns to six | Dial below the ink reading surface | Same model photographed at 10:09 |
 | Power reserve | Fourth movement chapter | Barrels and fluted crown | Register reads unwound | Drag or press to wind; graduations end at 72 h | Layers nest in reverse order | Native-size winding control | Same control, no ambient movement |
 | Collector’s bench | Configuration spread | Watch at left, finishes and number at right | From sectional to assembled view | Reverse to read the engraved number and initials | Selected watch continues to the ledger | Centred instrument, separate control surface | Matching finish plate and legible engraving proof |
 | Wrist study | After the specifications | Orthographic outline at a common scale | A 41 mm case on a measured wrist | Change circumference, not the case diameter | Dimension rule closes the study | Native slider | Identical drawing and dimensions |
 | Bench notes / allocation | Final spreads | Unattributed workshop notes; warm orbit behind ledger | Light turns from petrol to amber | Share an anonymous finish card or prepare a private enquiry | Written confirmation | Opaque form surface | Printable numbered request |
 
-### One camera, five registers
+### One camera, including the folio margins
 
-Positions and targets are in model units (dial centre is the origin, front is +Z). Framing shift is a projection offset, not a moving canvas. `1 + p` denotes local movement-pin progress; physical page lengths are measured again after layout changes. The same keyframes interpolate in reverse. Quiet folios occlude the world and release the clock.
+Positions and targets are in model units (dial centre is the origin, front is +Z). Framing shift is a projection offset, not a moving canvas. `1 + p` denotes local movement-pin progress; physical page lengths are measured again after layout changes. The same keyframes interpolate in reverse. Craft pairs the macro plates with the assembled watch; the dossier shows its flank, and the wrist drawing has a separate live profile, never an uncalibrated substitute for the drawing. The right margin stays open at phone widths. The clock sleeps when the tab is hidden or the final product has passed out of view.
 
 | Register | Camera XYZ | Look at XYZ | Vertical FOV | Exposure | Studio grade |
 | --- | --- | --- | ---: | ---: | --- |
@@ -42,7 +42,11 @@ Positions and targets are in model units (dial centre is the origin, front is +Z
 | 1.62 · cage | 5.4, 1.3, 6.1 | 0, −0.15, 0.45 | 36° | 1.08 | champagne |
 | 1.87 · winding | 3.3, 0.6, 7.0 | 0, 0, 0.25 | 38° | 1.05 | champagne |
 | 2 · closure | 0.1, 0.2, 8.4 | 0, 0, 0 | 38° | 1.02 | neutral |
+| 2.25–2.72 · craft | 2.6, 1.2, 10.2 → 4.2, 0.8, 9.7 | 0, 0, 0 | 36° | 1.02 → 1.06 | brass to steel |
 | 3 · bench | 0.18, 0.3, 9.6 | 0, 0, 0 | 37° | 1.06 | neutral; optional 180° reverse |
+| 3.32 · technical dossier | 6.4, 1.1, 8.6 | 0, 0, 0 | 36° | 1.02 | blue steel |
+| 3.62 · wrist profile | 7.2, 2.0, 8.2 | 0, 0, 0 | 36° | 1.04 | titanium |
+| 3.8 · bench notes | 4.1, 1.4, 10.2 | 0, 0, 0 | 38° | 0.96 | warming |
 | 4 · ledger | −2.8, 1.0, 11.8 | 0, 0, 0 | 40° | 0.82 | amber |
 
 ## Motion tokens

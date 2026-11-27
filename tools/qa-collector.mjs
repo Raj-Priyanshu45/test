@@ -39,6 +39,39 @@ async function visit(settings, path = '/', init) {
   return page;
 }
 const quiet = { reducedMotion: 'reduce' };
+async function marginPixels(page) {
+  const { width, height } = page.viewportSize();
+  const clip = {
+    x: Math.round(width * 0.71),
+    y: Math.round(height * 0.27),
+    width: Math.round(width * 0.23),
+    height: Math.round(height * 0.46),
+  };
+  const capture = async () =>
+    sharp(await page.screenshot({ clip }))
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  const live = await capture();
+  const cover = await page.addStyleTag({
+    content: '.scene-shell canvas{visibility:hidden!important}',
+  });
+  try {
+    const paper = await capture();
+    let changed = 0;
+    for (let offset = 0; offset < paper.length; offset += 3) {
+      if (
+        Math.max(
+          ...[0, 1, 2].map((channel) => Math.abs(live[offset + channel] - paper[offset + channel])),
+        ) > 32
+      )
+        changed++;
+    }
+    return changed / (paper.length / 3);
+  } finally {
+    await cover.evaluate((node) => node.remove());
+  }
+}
 const download = async (page, button) => {
   const result = page.waitForEvent('download');
   await button.click();
@@ -274,6 +307,19 @@ try {
       try {
         const tilt = page.getByRole('button', { name: 'Enable tilt' });
         await tilt.waitFor();
+        const bounds = await tilt.evaluate((button) => {
+          const group = button.parentElement;
+          const position = () =>
+            [group, group.firstElementChild, group.lastElementChild].map((element) =>
+              element.getBoundingClientRect().toJSON(),
+            );
+          const withTilt = position();
+          button.style.display = 'none';
+          const withoutTilt = position();
+          button.style.removeProperty('display');
+          return { withTilt, withoutTilt };
+        });
+        assert.deepEqual(bounds.withTilt, bounds.withoutTilt);
         assert.deepEqual(await page.evaluate(() => [window.requests, window.listened]), [0, 0]);
         await tilt.click();
         assert.equal(await page.evaluate(() => window.listened), 0);
@@ -327,7 +373,7 @@ try {
     },
   );
   await check(
-    'One full-viewport world, quiet-section suspension, mid-rail loss/rebuild and measurable JSON export',
+    'One visible world through craft, dossier and wrist, offscreen suspension, mid-rail recovery and JSON export',
     async () => {
       const page = await visit({}, '/?perf=1');
       try {
@@ -379,22 +425,192 @@ try {
             report.gpu.geometries > 0,
         );
         assert.ok('jsHeapBytes' in report && 'longTasks' in report);
+        assert.match(report.renderer, /swiftshader/i);
+        assert.equal(report.highFocus.samples, 0);
         await writeFile('.qa/perf.json', result.bytes);
-        await page.locator('#wrist').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+        await page.evaluate(() => {
+          window.rebuiltWorld = document.querySelector('.scene-shell canvas');
+        });
+        const folios = [
+          ['craft', 'craft'],
+          ['specifications', 'specs'],
+          ['wrist', 'wrist'],
+        ];
+        const margins = [];
+        const inspectFolio = async ([id, name]) => {
+          await page.locator(`#${id}`).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+          await page.waitForSelector(`html[data-scene=${name}]`);
+          assert.equal(
+            await page.evaluate(
+              () => window.rebuiltWorld === document.querySelector('.scene-shell canvas'),
+            ),
+            true,
+          );
+          const fraction = await marginPixels(page);
+          margins.push({ ...page.viewportSize(), name, changedFraction: fraction });
+          assert.ok(
+            fraction > 0.015,
+            `${name}: only ${fraction} of the specimen margin shows the live model`,
+          );
+        };
+        for (const folio of folios) await inspectFolio(folio);
+        await page.setViewportSize({ width: 390, height: 540 });
+        await page.waitForTimeout(350);
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
         await page.waitForSelector('html:not([data-scene])');
         await page.evaluate(() => {
           window.draws = 0;
-          const gl = document.querySelector('.scene-shell canvas').getContext('webgl2'),
-            draw = gl.drawElements;
-          gl.drawElements = function (...args) {
-            window.draws++;
-            return draw.apply(this, args);
-          };
+          const gl = document.querySelector('.scene-shell canvas').getContext('webgl2');
+          for (const name of [
+            'drawElements',
+            'drawArrays',
+            'drawElementsInstanced',
+            'drawArraysInstanced',
+          ]) {
+            const draw = gl[name];
+            gl[name] = function (...args) {
+              window.draws++;
+              return draw.apply(this, args);
+            };
+          }
         });
         await page.waitForTimeout(350);
         assert.equal(await page.evaluate(() => window.draws), 0);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.waitForTimeout(350);
+        for (const folio of folios.reverse()) await inspectFolio(folio);
+        assert.ok(await page.evaluate(() => window.draws > 0));
+        await writeFile('.qa/folio-visibility.json', JSON.stringify(margins, null, 2));
       } finally {
         await page.context().close();
+      }
+    },
+  );
+  await check(
+    'The chapter-four mesh accepts mouse and touch strokes; the ratchet stops at six turns',
+    async () => {
+      for (const touch of [false, true]) {
+        const page = await visit(
+          touch ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {},
+        );
+        try {
+          await page.waitForSelector('html[data-scene=hero]');
+          await page
+            .locator('.chapter-nav button')
+            .nth(3)
+            .evaluate((button) => button.click());
+          const handle = page.locator('.crown-grip');
+          await handle.waitFor({ state: 'visible' });
+          await page.waitForTimeout(200);
+          const cdp = await page.context().newCDPSession(page);
+          await page.evaluate(() => {
+            window.ratchets = 0;
+            addEventListener('hv-ratchet', () => window.ratchets++);
+          });
+          const stroke = async (travel) => {
+            const rect = await handle.boundingBox(),
+              x = Math.round(rect.x + rect.width / 2),
+              y = Math.round(rect.y + rect.height / 2);
+            if (touch)
+              await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ x, y }],
+              });
+            else {
+              await page.mouse.move(x, y);
+              await page.mouse.down();
+            }
+            try {
+              assert.equal(await handle.getAttribute('data-grip'), 'mesh');
+              if (touch)
+                await cdp.send('Input.dispatchTouchEvent', {
+                  type: 'touchMove',
+                  touchPoints: [{ x, y: y - travel }],
+                });
+              else await page.mouse.move(x, y - travel, { steps: 3 });
+            } finally {
+              if (touch)
+                await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+              else await page.mouse.up();
+            }
+          };
+          await stroke(128);
+          assert.equal(await page.locator('#wind-crown').inputValue(), '40');
+          await stroke(128);
+          assert.equal(await page.locator('#wind-crown').inputValue(), '64');
+          await stroke(128);
+          assert.equal(await page.locator('#wind-crown').inputValue(), '72');
+          const ticks = await page.evaluate(() => window.ratchets);
+          assert.ok(ticks >= 3);
+          await stroke(80);
+          assert.equal(await page.evaluate(() => window.ratchets), ticks);
+          await page
+            .locator('.chapter-nav button')
+            .first()
+            .evaluate((button) => button.click());
+          await handle.waitFor({ state: 'hidden' });
+        } finally {
+          await page.context().close();
+        }
+      }
+    },
+  );
+  await check(
+    'Curtain tracks the actual scene import once, and uncovers the poster if it stalls',
+    async () => {
+      for (const stalled of [true, false]) {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        let release,
+          requests = 0;
+        const hold = new Promise((resolve) => {
+          release = resolve;
+        });
+        try {
+          await page.addInitScript(() => {
+            window.curtain = { seen: false, ready: [], end: null };
+            new MutationObserver((records) => {
+              for (const record of records) {
+                for (const node of record.addedNodes)
+                  if (node.classList?.contains('loader-seal')) window.curtain.seen = true;
+                for (const node of record.removedNodes)
+                  if (node.classList?.contains('loader-seal')) {
+                    window.curtain.ready = (node.dataset.ready || '').split(' ');
+                    window.curtain.end = performance.now();
+                  }
+              }
+            }).observe(document, { childList: true, subtree: true });
+          });
+          await page.route('**/assets/WatchScene-*.js', async (route) => {
+            requests++;
+            if (stalled) await hold;
+            await route.continue();
+          });
+          await page.goto(origin);
+          await page.waitForFunction(() => window.curtain.end !== null);
+          const curtain = await page.evaluate(() => window.curtain);
+          assert.ok(curtain.seen && curtain.end < 1750, JSON.stringify(curtain));
+          assert.deepEqual(
+            curtain.ready.sort(),
+            stalled ? ['fonts', 'poster'] : ['fonts', 'poster', 'scene'],
+          );
+          if (stalled) {
+            assert.equal(
+              await page.locator('.hero-plate').evaluate((node) => getComputedStyle(node).opacity),
+              '1',
+            );
+            assert.equal(await page.locator('.scene-shell').count(), 0);
+          }
+          release();
+          await page.waitForSelector('html[data-scene=hero]');
+          assert.equal(requests, 1);
+          await page.reload();
+          await page.waitForSelector('html[data-scene=hero]');
+          assert.equal(await page.evaluate(() => window.curtain.seen), false);
+        } finally {
+          release();
+          await context.close();
+        }
       }
     },
   );

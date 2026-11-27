@@ -15,5 +15,6 @@
 | Depth, caustic and finishing passes | Original GLSL; three-stdlib composer (MIT) | No LUTs, external maps or shader artwork. |
 | Build-time image processing and headline splitting | sharp (Apache-2.0), libvips (LGPL-2.1-or-later), GSAP SplitText (GSAP Standard License) | Image processing is development/build-only. SplitText is bundled locally. |
 | Review screenshots and contact sheets | Local Playwright captures of the project’s own geometry, copy and OFL typefaces | Project-generated QA evidence; never requested by the launch page. |
+| `study-craft.webp`, `study-flank.webp`, `study-wrist.webp` | Original local renders of the procedural Calibre 01 at rail 2.25, 3.32 and 3.62 | Same project artwork and studio as the launch plates; no third-party mesh, CAD data or photography. |
 
 The manufacture, its watches, names, workshop notes and allocations are fictional editorial content. There are no reviews, ratings or third-party endorsements.

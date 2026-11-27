@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
 const intervals = new Float64Array(600);
+const diveIntervals = new Float64Array(600);
+let diveCount = 0,
+  renderer = '',
+  optics = '';
 type Change = { at: number; tier: string; scale: number };
 let samples = 0,
   lastUpdate = 0,
@@ -14,12 +18,18 @@ export function recordFrame(
   ms: number,
   tier: string,
   scale: number,
+  gpuName: string,
+  pass: string,
+  highFocus: boolean,
   info: {
     memory: { geometries: number; textures: number };
     render: { calls: number; triangles: number };
   },
 ) {
   if (!active) return;
+  renderer = gpuName;
+  optics = pass;
+  if (ms > 0 && highFocus) diveIntervals[diveCount++ % diveIntervals.length] = ms;
   const now = performance.now();
   if (ms > 0) intervals[samples++ % intervals.length] = ms;
   const key = `${tier}/${scale}`;
@@ -34,16 +44,26 @@ export function recordFrame(
     window.dispatchEvent(new Event('hv-frame-report'));
   }
 }
-function snapshot() {
-  const list = Array.from(intervals.subarray(0, Math.min(intervals.length, samples))).sort(
+function stats(buffer: Float64Array, count: number) {
+  const list = Array.from(buffer.subarray(0, Math.min(buffer.length, count))).sort(
     (left, right) => left - right,
   );
-  const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
   return {
-    samples,
+    samples: count,
     window: list.length,
     averageMs: list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : null,
     p95Ms: list.length ? list[Math.ceil(list.length * 0.95) - 1] : null,
+  };
+}
+function snapshot() {
+  const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  return {
+    ...stats(intervals, samples),
+    highFocus: stats(diveIntervals, diveCount),
+    renderer: renderer || null,
+    optics: optics || null,
+    viewport: [innerWidth, innerHeight],
+    devicePixelRatio,
     scene: document.documentElement.dataset.scene ?? 'poster / paused',
     tier: changes.at(-1)?.tier ?? null,
     scale: changes.at(-1)?.scale ?? null,
@@ -60,7 +80,8 @@ export function PerfPanel() {
   const [value, set] = useState(snapshot);
   useEffect(() => {
     active = true;
-    samples = lastUpdate = longCount = longMs = 0;
+    samples = diveCount = lastUpdate = longCount = longMs = 0;
+    renderer = optics = '';
     changes = [];
     lastQuality = '';
     const refresh = () => set(snapshot());

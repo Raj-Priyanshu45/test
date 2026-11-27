@@ -1,0 +1,25 @@
+{
+  "status": "blocked",
+  "platform": "linux/x64",
+  "at": "2026-11-27T18:14:35.863Z",
+  "args": [
+    "--enable-gpu",
+    "--disable-software-rasterizer",
+    "--use-angle=gl"
+  ],
+  "browser": "158.0.8127.18",
+  "devices": [
+    {
+      "vendorId": 0,
+      "deviceId": 0,
+      "vendorString": "",
+      "deviceString": "",
+      "driverVendor": "",
+      "driverVersion": ""
+    }
+  ],
+  "webglStatus": "disabled_off",
+  "errors": [],
+  "probe": null,
+  "reason": "Error: No identifiable hardware WebGL2 context. No hardware timing collected."
+}

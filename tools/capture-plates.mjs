@@ -28,19 +28,29 @@ try {
     );
     await writeFile(`public/art/${name}.webp`, Buffer.from(image, 'base64'));
   };
-  await capture('hero', 0);
-  await capture('movement', 1.62);
-  await capture('front', 3);
-  await capture('back', 3, [0, 0, 0], true);
-  for (let material = 0; material < 3; material++)
-    for (let strap = 0; strap < 3; strap++)
-      await capture(`reverse/${material}${strap}`, 3, [material, 0, strap], true, '');
-  for (let material = 0; material < 3; material++)
-    for (let dial = 0; dial < 4; dial++)
+  for (const [name, rail] of [
+    ['craft', 2.25],
+    ['flank', 3.32],
+    ['wrist', 3.62],
+  ])
+    await capture(`study-${name}`, rail);
+  if (!process.argv.includes('--folios')) {
+    await capture('hero', 0);
+    await capture('movement', 1.62);
+    await capture('front', 3);
+    await capture('back', 3, [0, 0, 0], true);
+    for (let material = 0; material < 3; material++)
       for (let strap = 0; strap < 3; strap++)
-        await capture(`finishes/${material}${dial}${strap}`, 3, [material, dial, strap]);
+        await capture(`reverse/${material}${strap}`, 3, [material, 0, strap], true, '');
+    for (let material = 0; material < 3; material++)
+      for (let dial = 0; dial < 4; dial++)
+        for (let strap = 0; strap < 3; strap++)
+          await capture(`finishes/${material}${dial}${strap}`, 3, [material, dial, strap]);
+  }
   console.log(
-    'Captured four fixed poses, nine reverse proofs and 36 finish proofs',
+    process.argv.includes('--folios')
+      ? 'Captured three folio studies'
+      : 'Captured seven fixed poses, nine reverse proofs and 36 finish proofs',
     await page.locator('.scene-shell').evaluate((node) => ({ ...node.dataset })),
   );
 } finally {

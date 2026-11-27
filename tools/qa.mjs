@@ -60,7 +60,7 @@ async function test(name, fn) {
     console.log('FAIL', name, String(e).slice(0, 850));
   }
 }
-async function pageFor(options = {}, init, expectedError = '') {
+async function pageFor(options = {}, init, expectedError = '', query = '') {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   c.setDefaultTimeout(15000);
   const p = await c.newPage();
@@ -76,7 +76,7 @@ async function pageFor(options = {}, init, expectedError = '') {
       issues.push(m.text());
   });
   if (init) await p.addInitScript(init);
-  await p.goto(url, { waitUntil: 'load' });
+  await p.goto(url + query, { waitUntil: 'load' });
   return p;
 }
 try {
@@ -421,58 +421,65 @@ try {
     await c.close();
   });
   await test('Cold fast-4G static hero LCP and layout shifts', async () => {
-    const c = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      isMobile: true,
-      hasTouch: true,
-    });
-    const p = await c.newPage();
-    const cdp = await c.newCDPSession(p);
-    await cdp.send('Network.enable');
-    await cdp.send('Network.emulateNetworkConditions', {
-      offline: false,
-      latency: 85,
-      downloadThroughput: 4_000_000 / 8,
-      uploadThroughput: 1_500_000 / 8,
-    });
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await p.addInitScript(() => {
-      window.vitals = { lcp: 0, cls: 0, shifts: [] };
-      new PerformanceObserver((l) => {
-        for (const e of l.getEntries()) {
-          window.vitals.lcp = e.startTime;
-          window.vitals.element = e.element?.tagName;
-        }
-      }).observe({ type: 'largest-contentful-paint', buffered: true });
-      new PerformanceObserver((l) => {
-        for (const e of l.getEntries())
-          if (!e.hadRecentInput) {
-            window.vitals.cls += e.value;
-            window.vitals.shifts.push({
-              time: e.startTime,
-              value: e.value,
-              sources: e.sources?.map((source) => {
-                const element =
-                  source.node instanceof Element ? source.node : source.node?.parentElement;
-                return [
-                  element?.tagName,
-                  element?.className,
-                  source.previousRect.x,
-                  source.currentRect.x,
-                  source.previousRect.y,
-                  source.currentRect.y,
-                ];
-              }),
-            });
+    metrics.coldLoads = [];
+    for (let sample = 0; sample < 3; sample++) {
+      const c = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      });
+      const p = await c.newPage();
+      const cdp = await c.newCDPSession(p);
+      await cdp.send('Network.enable');
+      await cdp.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 85,
+        downloadThroughput: 4_000_000 / 8,
+        uploadThroughput: 1_500_000 / 8,
+      });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await p.addInitScript(() => {
+        window.vitals = { lcp: 0, cls: 0, shifts: [] };
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries()) {
+            window.vitals.lcp = e.startTime;
+            window.vitals.element = e.element?.tagName;
           }
-      }).observe({ type: 'layout-shift', buffered: true });
-    });
-    await p.goto(url);
-    await p.waitForTimeout(2800);
-    metrics.fast4g = await p.evaluate(() => window.vitals);
-    await c.close();
-    assert.ok(metrics.fast4g.lcp > 0 && metrics.fast4g.lcp < 2500, JSON.stringify(metrics.fast4g));
-    assert.ok(metrics.fast4g.cls < 0.001, JSON.stringify(metrics.fast4g));
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries())
+            if (!e.hadRecentInput) {
+              window.vitals.cls += e.value;
+              window.vitals.shifts.push({
+                time: e.startTime,
+                value: e.value,
+                sources: e.sources?.map((source) => {
+                  const element =
+                    source.node instanceof Element ? source.node : source.node?.parentElement;
+                  return [
+                    element?.tagName,
+                    element?.className,
+                    source.previousRect.x,
+                    source.currentRect.x,
+                    source.previousRect.y,
+                    source.currentRect.y,
+                  ];
+                }),
+              });
+            }
+        }).observe({ type: 'layout-shift', buffered: true });
+      });
+      await p.goto(url);
+      await p.waitForTimeout(2800);
+      metrics.fast4g = await p.evaluate(() => window.vitals);
+      metrics.coldLoads.push(metrics.fast4g);
+      await c.close();
+      assert.ok(
+        metrics.fast4g.lcp > 0 && metrics.fast4g.lcp < 2500,
+        JSON.stringify(metrics.fast4g),
+      );
+      assert.ok(metrics.fast4g.cls < 0.001, JSON.stringify(metrics.fast4g));
+    }
   });
   await test('Initial JS gzip budget', async () => {
     const files = await readdir(join(assetdir, 'assets'));
@@ -594,23 +601,42 @@ try {
       await edition.context().close();
     }
   });
-  await test('High and medium rendering paths with emulated capability hints', async () => {
+  await test('High and medium depth/finishing paths on SwiftShader with emulated capability hints', async () => {
     for (const [width, expected] of [
       [1100, 'high'],
       [760, 'medium'],
     ]) {
-      const edition = await pageFor({ viewport: { width, height: 760 } }, () => {
-        Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
-        Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
-        const original = WebGL2RenderingContext.prototype.getParameter;
-        WebGL2RenderingContext.prototype.getParameter = function (parameter) {
-          return parameter === 0x9246 ? 'QA hardware profile' : original.call(this, parameter);
-        };
-      });
+      const edition = await pageFor(
+        { viewport: { width, height: 760 } },
+        () => {
+          Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+          Object.defineProperty(navigator, 'deviceMemory', { value: 8 });
+          const original = WebGL2RenderingContext.prototype.getParameter;
+          WebGL2RenderingContext.prototype.getParameter = function (parameter) {
+            return parameter === 0x9246 ? 'QA hardware profile' : original.call(this, parameter);
+          };
+        },
+        '',
+        '?perf=1',
+      );
       try {
         await edition.waitForSelector(
           `html[data-scene=hero] .scene-shell[data-quality=${expected}]`,
           { timeout: 30000 },
+        );
+        await edition
+          .locator('.chapter-nav button')
+          .first()
+          .evaluate((button) => button.click());
+        await edition.waitForSelector('html[data-scene=movement]');
+        await edition.waitForTimeout(400);
+        const receipt = edition.waitForEvent('download');
+        await edition.getByRole('button', { name: 'Export performance JSON' }).click();
+        const stats = JSON.parse(await readFile(await (await receipt).path(), 'utf8'));
+        assert.equal(stats.highFocus.samples > 0, expected === 'high');
+        assert.equal(
+          stats.optics,
+          expected === 'high' ? 'bloom/vignette/chromatic' : 'bloom/vignette',
         );
       } finally {
         await edition.context().close();

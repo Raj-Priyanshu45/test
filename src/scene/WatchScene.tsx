@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as T from 'three';
 import { gsap } from 'gsap';
 import { buildWatch } from './model';
-import { sampleRail } from './rail';
+import { baseZoom, sampleRail } from './rail';
 import { watchTime } from './time';
+import { crownGrip } from './crownGrip';
 import { governor, type Tier } from './quality';
 import { optics } from './optics';
 import { recordFrame } from '../perf';
@@ -13,10 +14,12 @@ import { fieldUniforms, fieldVertex, fieldFragment } from './atmosphere';
 import { stageState } from '../App';
 
 const settings = { high: [2, 80, 1024], medium: [1.5, 32, 512], low: [1, 8, 0] };
-function chooseTier(gl: T.WebGLRenderer): Tier {
+function rendererName(gl: T.WebGLRenderer) {
   const context = gl.getContext(),
     extension = context.getExtension('WEBGL_debug_renderer_info');
-  const gpu = extension ? String(context.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : '';
+  return extension ? String(context.getParameter(extension.UNMASKED_RENDERER_WEBGL)) : '';
+}
+function chooseTier(gpu: string): Tier {
   if (
     /swiftshader|llvmpipe|mali[- ]?g5|adreno.*[45]\d\d/i.test(gpu) ||
     ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 3 ||
@@ -70,14 +73,27 @@ function Engine({
   const { gl, scene, camera, advance, setDpr, size } = useThree();
   const watch = useMemo(buildWatch, []),
     studio = useMemo(() => new T.Scene(), []);
-  const adapt = useMemo(() => governor(chooseTier(gl)), [gl]);
+  const gpuName = useMemo(() => rendererName(gl), [gl]);
+  const adapt = useMemo(() => governor(chooseTier(gpuName)), [gpuName]);
   const [{ tier, scale }, setQuality] = useState(adapt.value);
   const lens = useRef<ReturnType<typeof optics> | null>(null);
+  const grip = useRef<ReturnType<typeof crownGrip> | null>(null);
+  const focusActive = useRef(false);
+  useEffect(() => {
+    if (stageState.studio) return;
+    const control = crownGrip(watch.crown, camera, stageState);
+    grip.current = control;
+    return () => {
+      control.dispose();
+      grip.current = null;
+    };
+  }, [watch, camera]);
   const lamp = useRef<T.DirectionalLight>(null),
     elapsed = useRef(0),
     flip = useRef(0);
   const reverseLight = useRef<T.DirectionalLight>(null);
   const pose = useMemo(() => [] as number[], []);
+  const frame = useMemo(() => [] as number[], []);
   const tilt = useMemo(() => new T.Vector2(), []);
   const field = useMemo(fieldUniforms, []);
   const motes = useMemo(() => {
@@ -159,7 +175,7 @@ function Engine({
     const canvas = gl.domElement,
       html = document.documentElement;
     const plates = document.querySelectorAll(
-      '.hero-plate,.move-art img,.config-art img,.config-art canvas,.ledger-window img',
+      '.hero-plate,.move-art img,.config-art img,.config-art canvas,.folio-register img,.ledger-window img',
     );
     let last = 0,
       lost = false,
@@ -167,6 +183,7 @@ function Engine({
       sum = 0,
       handoff: gsap.core.Tween | undefined;
     const reveal = () => {
+      grip.current?.hide();
       handoff?.kill();
       delete html.dataset.world;
       delete html.dataset.scene;
@@ -180,6 +197,7 @@ function Engine({
     };
     const reset = () => {
       last = 0;
+      if (document.hidden) grip.current?.hide();
     };
     canvas.addEventListener('webglcontextlost', onLoss);
     canvas.addEventListener('webglcontextrestored', restore);
@@ -188,6 +206,7 @@ function Engine({
       const section = stageState.section;
       if (document.hidden || lost || !section) {
         last = 0;
+        grip.current?.hide();
         if (!section) {
           delete html.dataset.scene;
           host.style.visibility = 'hidden';
@@ -205,8 +224,21 @@ function Engine({
         fail();
         return;
       }
-      const quality = adapt.value();
-      recordFrame(delta * 1000, quality.tier, quality.scale, gl.info);
+      const quality = host.dataset.quality!;
+      const pass = !lens.current
+        ? 'none'
+        : quality === 'high'
+          ? 'bloom/vignette/chromatic'
+          : 'bloom/vignette';
+      recordFrame(
+        delta * 1000,
+        quality,
+        Number(host.dataset.scale),
+        gpuName,
+        pass,
+        focusActive.current,
+        gl.info,
+      );
       if (!html.dataset.world) {
         html.dataset.world = 'live';
         host.style.visibility = 'visible';
@@ -244,7 +276,7 @@ function Engine({
       document.removeEventListener('visibilitychange', reset);
       reveal();
     };
-  }, [advance, debug, fail, gl, host, restore, adapt]);
+  }, [advance, debug, fail, gl, host, restore, adapt, gpuName]);
   useFrame((state, delta) => {
     const dt = Math.min(0.08, Math.max(0.001, delta)),
       still = stageState.studio,
@@ -253,6 +285,7 @@ function Engine({
       sampleRail(stageState.rail, pose);
     const perspective = camera as T.PerspectiveCamera,
       phone = size.width <= 760;
+    const [phoneX, phoneY, phoneScale, wideScale] = sampleRail(stageState.rail, frame, true);
     const pointer = stageState.pointer;
     tilt.x = T.MathUtils.damp(tilt.x, stageState.tilt[0], 6, dt);
     tilt.y = T.MathUtils.damp(tilt.y, stageState.tilt[1], 6, dt);
@@ -264,7 +297,8 @@ function Engine({
           7,
           dt,
         );
-    const orbit = stageState.section === 'reserve' ? Math.sin(time * 0.12) * 0.12 : 0,
+    const ledgerBlend = T.MathUtils.smoothstep(stageState.rail, 3.8, 4);
+    const orbit = ledgerBlend * Math.sin(time * 0.12) * 0.12,
       arc = flip.current * Math.PI + orbit;
     camera.position.set(
       cx * Math.cos(arc) + cz * Math.sin(arc),
@@ -274,25 +308,14 @@ function Engine({
     camera.lookAt(tx, ty, tz);
     perspective.fov = fov;
     perspective.zoom =
-      (still ? 0.82 : phone ? Math.min(0.55, (size.width / size.height) * 0.96) : 0.79) *
+      (still ? 0.82 : baseZoom(size.width, size.height)) *
       (1 + 0.24 * flip.current) *
-      (stageState.section === 'reserve' ? 0.76 : 1);
-    const phoneY =
-      stageState.section === 'hero'
-        ? -0.29
-        : stageState.section === 'movement'
-          ? -0.3
-          : stageState.section === 'config'
-            ? 0.48
-            : -0.58;
-    const registration =
-      stageState.section === 'reserve'
-        ? stageState.ledgerY
-        : (phone ? phoneY : shiftY) + stageState.offsetY;
+      (still ? 1 : phone ? phoneScale : wideScale);
+    const registration = T.MathUtils.lerp(phone ? phoneY : shiftY, stageState.ledgerY, ledgerBlend);
     perspective.setViewOffset(
       size.width,
       size.height,
-      still ? 0 : (-(phone ? 0 : shiftX) * size.width) / 2,
+      still ? 0 : (-(phone ? phoneX : shiftX) * size.width) / 2,
       still ? 0 : (registration * size.height) / 2,
       size.width,
       size.height,
@@ -324,13 +347,13 @@ function Engine({
       Math.min(1, 0.032 / dt),
     );
     gl.info.reset();
-    if (lens.current)
-      lens.current.frame(
-        dt,
-        Math.hypot(cx - tx, cy - ty, cz - tz),
-        Math.max(0, 1 - Math.abs(stageState.rail - 1.18) / 0.21),
-      );
+    const aperture = Math.max(0, 1 - Math.abs(stageState.rail - 1.18) / 0.21);
+    focusActive.current = !!lens.current && tier === 'high' && aperture > 0;
+    if (lens.current) lens.current.frame(dt, Math.hypot(cx - tx, cy - ty, cz - tz), aperture);
     else gl.render(scene, camera);
+    if (stageState.section === 'movement' && stageState.progress >= 0.75)
+      grip.current?.place(size.width, size.height);
+    else grip.current?.hide();
   }, 1);
   return (
     <>
