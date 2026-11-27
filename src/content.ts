@@ -30,6 +30,39 @@ const currency = new Intl.NumberFormat('en-US', {
 export const money = (value: number) => currency.format(value);
 export const reference = (s: Selection) =>
   `HV–01.${['TI', 'RG', 'DL'][s[0]]}.${['PT', 'GR', 'MB', 'CH'][s[1]]}.${['ON', 'CT', 'AT'][s[2]]}`;
+export const code = (selection: Selection) => reference(selection).replace('–', '-');
+export const editions: Selection[] = choices[0].items.flatMap((_, material) =>
+  choices[1].items.flatMap((_, dial) =>
+    choices[2].items.map((_, strap) => [material, dial, strap] as Selection),
+  ),
+);
+export const pieces = Array.from({ length: 88 }, (_, index) => String(index + 1).padStart(2, '0'));
+export const taken = new Set(
+  '02 03 05 07 08 11 12 13 17 19 22 24 26 29 33 37 41 44 48 52 55 60 66 77 88'.split(' '),
+);
+export const sanitize = (text: string) =>
+  text
+    .replace(/[^a-zA-Z]/g, '')
+    .toUpperCase()
+    .slice(0, 3);
+export const inscription = (selection: Selection, piece: string, initials: string) =>
+  `${reference(selection)} · Nº ${piece}/88${initials ? ' · ' + sanitize(initials) : ''}`;
+export function readEdition(url: URL) {
+  const key = url.searchParams.get('ref') ?? url.pathname.match(/^\/edition\/([^/]+)\/?$/)?.[1];
+  const selection = editions.find((item) => code(item) === key?.replace('–', '-')) ?? standard;
+  const piece = url.searchParams.get('n') ?? '01';
+  return { selection, piece: pieces.includes(piece) && !taken.has(piece) ? piece : '01' };
+}
+export const finishNames = (selection: Selection) =>
+  selection.map((index, group) => choices[group].items[index]).join(' / ');
+export const proof = (selection: Selection) => `/art/finishes/${selection.join('')}.webp`;
+export function publicLink(selection: Selection, piece: string, origin: string) {
+  const url = new URL(`/edition/${code(selection)}/`, origin);
+  url.searchParams.set('ref', code(selection));
+  url.searchParams.set('n', piece);
+  url.hash = 'configure';
+  return url.href;
+}
 export const chapters = [
   [
     'Escapement',
@@ -91,15 +124,15 @@ export const specs = [
 ];
 export const notes = [
   [
-    '“I put the loupe down. You can follow the cage with the naked eye.”',
-    'Iris Meier · collector, Basel',
+    'Dress the inside corner last. The polished line must reach the point without rounding it.',
+    'Bench note 01 · Anglage',
   ],
   [
-    '“In the window the dial was petrol. At the bench it was almost ink. I went back to the window.”',
-    'Adrian Lau · collector, Hong Kong',
+    'Read the petrol lacquer in north light. A cut should disappear when the dial is turned away.',
+    'Bench note 02 · Dial room',
   ],
   [
-    '“What stayed with me was the winding: three days stored in a crown small enough to disappear under a cuff.”',
-    'Sofia Bellini · collector, Milan',
+    'Close the cage, then check it again. A trace of polish on the rim changes the poise.',
+    'Bench note 03 · Regulation',
   ],
 ];

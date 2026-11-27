@@ -1,10 +1,10 @@
 # Halden & Voss — Calibre 01 Tourbillon
 
-A static launch edition for a fictional independent watchmaker in Le Sentier. One hand-wound calibre, 88 numbered pieces, 36 case/dial/strap references. The site starts with a complete illustrated catalogue; motion and the procedural watch are enhancements. No external image service, HDRI, analytics or payment SDK.
+A fictional independent manufacture, one hand-wound calibre, 88 numbered pieces. The default titanium reference is US$38,000. No deposit is collected. This edition upgrades the existing React/TypeScript site: the printed catalogue, server-rendered enquiry, hydration boundary and generated gear train remain in place.
 
 ## Run and build
 
-Use Node 22.12 or newer and npm. From this directory:
+Node 22.12+ and npm:
 
 ```sh
 npm ci
@@ -13,75 +13,76 @@ npm run build
 npm run preview
 ```
 
-Publish `dist/` at the site root. Vite prints the local URL. The build regenerates `index.html` and `public/enquiry.html` from React before bundling. The 3D chunk is intentionally separate; the raw-chunk-size advisory is not a measure of initial JS transfer.
+Publish `dist/` at the site root. Set `SITE_URL` to the real HTTPS origin **before building**; the default `https://halden-voss.example` is deliberately not a production canonical. No browser or GPU is needed for a normal build. Vite’s uncompressed 500 kB chunk advisory refers to the lazy renderer, not initial JS transfer.
 
-## Reservation delivery
+## Collector controls
 
-- **Local preview:** email and selections stay in the page. The visitor can download their chosen reference, price and enquiry details as plain text. A preview never reports a delivered enquiry or takes payment.
-- **Netlify:** enable form detection in the site's Forms settings before deploying. `netlify.toml` selects the live build. The script-free enquiry sheet declares `atelier-request` for Netlify's HTML scanner; the main experience posts the corresponding URL-encoded fields. Set the notification recipient in Netlify. Test both forms on the deployed domain.
-- **Vercel or another static host:** build with `VITE_REQUEST_ENDPOINT` set to your intake service's HTTPS URL. It must accept URL-encoded POSTs (`form-name`, `email`, `intent`, `configuration`, `reference`, `price`, `viewing`), allow the launch origin if cross-origin, and return a non-2xx status for rejected requests. For native HTML submissions, return a human-readable confirmation or redirect. `VITE_*` values are public: never put a secret in them.
-- **No JavaScript:** `enquiry.html` offers every reference and private-viewing preference. In a live build it submits natively; in preview visitors can print it or save it to PDF. The native reference option includes finish, code and price together. Revalidate prices on a real intake service; these are client-side quotes, not a payment authorization.
+- Follow the sapphire dive or choose a numbered chapter. The four captions become ordinary articles in the still edition. The last includes a winding control: drag, use the arrow keys, or press Enter/Space. The gauge stops at 72 hours.
+- Choose any of 36 finishes, an available number, and up to three engraving letters. Flip the watch to see its exhibition back. Engraving has no surcharge. The 25 disabled numbers belong to a fictional ledger, not a live inventory service.
+- Shared links restore the finish and number. Neither shared links, public social images nor downloadable PNG cards carry initials or an email. The **private** request download and printable enquiry do carry the inscription.
+- The wrist study uses a common millimetre coordinate system. Calibrate it against the short edge of a standard payment card for physical size; display pixels alone cannot establish real-world scale. Its elliptical wrist profile is an approximation, not a fitting guarantee.
+- Sound is off until a gesture. Tilt is opt-in on eligible touch devices. System reduced motion takes precedence over the session motion switch. The quiet edition shows 10:09 and needs no GPU. Add `?perf=1` for active-frame statistics, supported heap/long-task counters, tier history and a JSON download.
 
-The allocation number and testimonials are fictional. No inventory service, payment collection or email delivery is implied by the preview.
+## Distribution and enquiries
 
-## Tour and controls
+**Preview:** the visitor prepares a download, not a delivered order. **Netlify:** enable Forms detection and notifications; `netlify.toml` selects the live build. **Other static hosts:** set `VITE_REQUEST_ENDPOINT` to an intake service you control. It must accept URL-encoded POSTs and return a non-2xx status for rejection; a native submission also needs a readable confirmation. Prefer a same-origin endpoint. Never put credentials in `VITE_*` variables.
 
-Scroll through the sapphire at six o’clock, or use the four numbered chapter buttons. In the craft gallery use the arrows, a native touch swipe, or the left/right keys with the gallery focused. The configurator uses native radio groups. The comparison accepts pointer drag and native range keys. Sound starts only after activation. **Motion off** selects the illustrated edition for the session; a system reduced-motion preference takes precedence. The renderer's quality/FPS readout is development-only.
+Fields are `form-name`, `configuration`, `reference`, `piece`, `initials`, `price`, `currency` (USD), `email`, `intent` and `viewing`. The private reference includes the number and optional initials. An HTTPS service must independently validate the configuration, quoted price and allocation before processing a real request. No payment, inventory lock or real email service is included. Without JS, the native form still sends the finish/reference/price together in the selected `configuration` option and the number and letters in separate controls.
 
-## Verification and artwork
+The build writes 36 social JPEGs to `public/og/`, plus 36 static HTML entries under `dist/edition/`. Share uses these paths, so unfurling does not depend on a crawler executing JavaScript. Static servers cannot choose HTML metadata by a query alone. Netlify query rewrites are provided; on other hosts use the path-based link. Verify unfurling and delivery on the actual deployment.
+
+## Regenerate and verify
 
 ```sh
 npx playwright install --with-deps chromium firefox webkit
-npm run qa
-node tools/qa-stages.mjs http://localhost:4173
-node tools/qa-dev.mjs
-npm run art
+npm run art                  # five workshop plates and grain
+npm run art:watch            # live-model studio proofs, deterministic 10:09
+npm run build
+npm run qa                   # isolated preview + hosted fixtures, original + collector suites
+node tools/qa-stages.mjs     # real-pixel contrast, three widths, chapters, reload, gallery
+node tools/qa-dev.mjs        # development readout and history restoration
+npm run review -- final      # 12 production frames at each of three sizes
 ```
 
-`npm run qa` builds isolated preview and Netlify variants in `.qa/`, serves them on temporary loopback ports, and runs interaction, fallback, accessibility, graphics and scroll checks. The separate pose audit takes the URL of a running preview; it writes three viewport series and samples actual hero-background pixels behind text. `npm run art` regenerates the local artwork; rebuilding the site does **not** require a browser. See `docs/qa.md` for measured results and outstanding device work.
+The browser tools open temporary loopback servers. Run the graphics suites sequentially on software rendering. Set `PLAYWRIGHT_BROWSERS_PATH` and host library paths if using a nonstandard browser installation. The development server renders fresh page and sheet markup. Normal builds use `.generated/`; neither dev nor build overwrites the tracked preview HTML snapshots. To intentionally refresh those snapshots only: `node tools/prerender.mjs production --snapshot` (with preview delivery settings).
 
-## File tree
+## File tree and changed files
 
 ```text
+.gitignore                          Ignored generated documents, images and QA evidence
+package.json, package-lock.json      Scripts; exact build-time sharp dependency
+vite.config.ts                      SSR documents, build distribution, development sheet
+shell.html, index.html               Source shell and complete preview snapshot
 docs/
-  direction.md          Design brief, §8 storyboard and motion tokens
-  technical-plan.md     Architecture, gearing, budgets and quality policy
-  credits.md            Artwork provenance and bundled font licenses
-  qa.md                 Checks run, measurements, failures and exclusions
+  credits.md, direction.md           Rights ledger; §8 choreography, camera and motion tokens
+  technical-plan.md                  Architecture, budgets, tier policy, hosting details
+  review.md, qa.md                   Per-pose scored table; measured results and exclusions
 public/
-  art/                  Hero, five craft plates, front/back plates, grain
-  fonts/                Three local WOFF2 files and both OFL notices
-  enquiry.css           Printable sheet styles
-  enquiry.html          Generated native form / preview worksheet
-  mark.svg              Manufacture monogram
+  404.html, site.webmanifest         Static distribution metadata and missing-folio page
+  enquiry.html                      Complete native preview snapshot
+  art/{hero,front,back,movement}.webp
+  art/finishes/                     36 dial-side studio proofs (case × dial × strap)
+  art/reverse/                      9 unnumbered case/strap backs for the private still proof
+  og/                               36 build-generated, anonymous reference images
 src/
-  App.tsx               Semantic edition, configuration and requests
-  EnquirySheet.tsx      Script-free enquiry document
-  art.js                Seeded drawing and configurable poster
-  content.ts            Product data, editorial copy and reference pricing
-  main.tsx              Hydration and static recovery boundary
-  motion.ts             GSAP choreography, Lenis, pin/cursor lifecycle
-  render.tsx            Prerender entry points
-  requests.ts           Build-time delivery policy
-  style.css             Typography, layout and media variants
+  App.tsx, EnquirySheet.tsx          Collector state, native controls, receipts and delivery
+  main.tsx, content.ts               Hydration, reference whitelist, editorial bench notes
+  collector.tsx, perf.tsx            Engraving, winding, wrist, sharing, tilt, local telemetry
+  motion.ts, style.css               One scroll driver, accessible split type, layouts and scrims
   scene/
-    WatchScene.tsx      Render clock, camera, shader, lighting and tiers
-    gearing.ts          Pitch radii, bearings, tooth phases and ratios
-    model.ts            Watch construction, finishes and disposal
+    WatchScene.tsx, model.ts         Fixed world, studio, procedural watch and resource disposal
+    rail.ts, time.ts, quality.ts     Camera stops, wall-clock angles, resolution/tier governor
+    atmosphere.ts, optics.ts        Caustic field, depth-aware finish and disposal
+    gearing.ts                      Existing unmodified source of tooth pitch, phase and ratios
 tools/
-  art.mjs               Regenerate the procedural artwork
-  prerender.mjs         Generate the two HTML documents
-  qa-build.mjs          Prepare isolated production fixtures
-  qa-dev.mjs            Development panel and history restoration
-  qa.mjs                Browser, accessibility, resource and delivery tests
-  qa-stages.mjs         Chapter poses, sampled contrast and gallery sizing
-  scroll-audit.mjs      Bundled scroll-audit harness
-index.html              Generated launch document
-shell.html              Static head, preloads and bounded intro guard
-netlify.toml            Static deployment settings
-package.json            Scripts and exact runtime dependency versions
-package-lock.json       Reproducible dependency resolution
-tsconfig.json           Strict TypeScript checks
-dist/                   Production output (generated)
-.qa/                    Local evidence, screenshots and fixtures (ignored)
+  art.mjs, capture-plates.mjs, studio.tsx
+  document.mjs, prerender.mjs, metadata.mjs, social.mjs
+  qa-build.mjs, qa.mjs, qa-stages.mjs, qa-collector.mjs, review.mjs
+  qa-dev.mjs, scroll-audit.mjs       Existing development and scroll checks, retained
+.generated/                         Build intermediates (ignored)
+dist/                               Deployment, including sitemap.xml, robots.txt, _redirects
+.qa/review/{before,after,final}/     Native screenshots, contact sheets, pose manifests
+.qa/review/scores.md                Scored before → after → final table
 ```
+
+`docs/review.md` records the visual review. `docs/qa.md` separates laboratory measurements from physical-device, accessibility and deployment checks still needed before launch.

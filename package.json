@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && node tools/prerender.mjs production && vite build",
     "preview": "vite preview",
     "art": "node tools/art.mjs",
-    "qa": "node tools/qa-build.mjs && node --experimental-strip-types tools/qa.mjs"
+    "art:watch": "node tools/capture-plates.mjs",
+    "review": "node tools/review.mjs",
+    "qa": "node tools/qa-build.mjs && node --experimental-strip-types tools/qa.mjs && node --experimental-strip-types tools/qa-collector.mjs"
   },
   "dependencies": {
     "@react-three/drei": "9.122.0",
@@ -29,6 +31,7 @@
     "axe-core": "4.14.1",
     "playwright": "^1.65.0",
     "prettier": "3.10.1",
+    "sharp": "0.34.5",
     "typescript": "5.9.3",
     "vite": "8.3.8"
   },

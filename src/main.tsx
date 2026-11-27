@@ -1,7 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import App from './App';
-import './style.css';
 // Keep the server-rendered edition available if an interactive component fails.
 const container = document.getElementById('root')!;
 const staticEdition = container.innerHTML;

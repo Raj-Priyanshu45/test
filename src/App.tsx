@@ -7,22 +7,39 @@ import {
   money,
   notes,
   price,
-  reference,
   specs,
   standard,
+  inscription,
+  code,
+  readEdition,
+  sanitize,
+  proof,
   type Selection,
 } from './content';
-import { portrait } from './art.js';
 import { endpoint } from './requests';
+import { PieceFields, ShareTools, Crown, Wrist, Tilt } from './collector';
+import { PerfPanel } from './perf';
 
 export const stageState = {
   progress: 0,
+  rail: 0,
+  offsetY: 0,
+  ledgerY: 0,
+  flip: false,
+  studio: false,
+  piece: '01',
+  initials: '',
+  winding: 0,
+  tilt: [0, 0],
   section: 'hero',
   selection: standard,
   pointer: [0, 0],
   reduced: false,
   chapterJump: null as ((i: number) => void) | null,
   galleryJump: null as ((i: number) => void) | null,
+};
+const orient = (x: number, y: number) => {
+  stageState.tilt = [x, y];
 };
 const Scene = lazy(() => import('./scene/WatchScene'));
 function Icon({ kind = 'arrow', size = 18 }: { kind?: string; size?: number }) {
@@ -177,15 +194,21 @@ function Sound() {
   const audio = useRef<AudioContext | null>(null);
   useEffect(() => {
     if (!on) return;
-    const tick = () => {
+    const tick = (kind: 'balance' | 'ratchet' | 'click') => {
       const ctx = audio.current;
       if (!ctx || ctx.state !== 'running' || document.hidden) return;
       const osc = ctx.createOscillator(),
         gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1100, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(190, ctx.currentTime + 0.035);
-      gain.gain.setValueAtTime(0.023, ctx.currentTime);
+      const [start, end, volume] =
+        kind === 'ratchet'
+          ? [1820, 540, 0.026]
+          : kind === 'click'
+            ? [670, 220, 0.012]
+            : [910, 430, 0.004];
+      osc.type = kind === 'ratchet' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(start, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(end, ctx.currentTime + 0.035);
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.045);
       osc.connect(gain).connect(ctx.destination);
       osc.start();
@@ -195,9 +218,40 @@ function Sound() {
         gain.disconnect();
       };
     };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+    let alive = true,
+      beat = -1,
+      remove: (() => void) | undefined;
+    const ratchet = () => tick('ratchet'),
+      click = (event: Event) => {
+        if ((event.target as Element).closest('button,label,a,select')) tick('click');
+      };
+    const visibility = () => {
+      const context = audio.current;
+      if (context) void (document.hidden ? context.suspend() : context.resume()).catch(() => {});
+    };
+    tick('click');
+    window.addEventListener('hv-ratchet', ratchet);
+    document.addEventListener('click', click);
+    document.addEventListener('visibilitychange', visibility);
+    void import('gsap').then(({ gsap }) => {
+      if (!alive) return;
+      const pulse = () => {
+        const next = Math.floor(Date.now() / 125);
+        if (next !== beat && !document.hidden && stageState.section) {
+          beat = next;
+          tick('balance');
+        }
+      };
+      gsap.ticker.add(pulse);
+      remove = () => gsap.ticker.remove(pulse);
+    });
+    return () => {
+      alive = false;
+      remove?.();
+      window.removeEventListener('hv-ratchet', ratchet);
+      document.removeEventListener('click', click);
+      document.removeEventListener('visibilitychange', visibility);
+    };
   }, [on]);
   useEffect(
     () => () => {
@@ -300,6 +354,7 @@ function Hero({
           >
             Motion {still || systemStill ? 'off' : 'on'}
           </button>
+          {!still && !systemStill && <Tilt set={orient} />}
           <Sound />
         </div>
       </div>
@@ -372,13 +427,20 @@ function Movement({ chapter, setChapter }: { chapter: number; setChapter: (i: nu
                   <span className="micro">{name}</span>
                   <h3>{title}</h3>
                   <p>{copy}</p>
+                  {i === 3 && (
+                    <Crown
+                      update={(turns) => {
+                        stageState.winding = turns;
+                      }}
+                    />
+                  )}
                 </article>
               ))}
             </div>
           </div>
           <div className="move-art gallery-frame" id="movement-art">
             <img
-              src="/art/back.webp"
+              src="/art/movement.webp"
               alt="The exposed HV–01 wheel train, bridges and ruby pivots"
               loading="lazy"
               width="700"
@@ -503,23 +565,46 @@ function Config({
   s,
   choose,
   still,
+  piece,
+  initials,
+  change,
 }: {
   s: Selection;
   choose: (group: number, i: number) => void;
   still: boolean;
+  piece: string;
+  initials: string;
+  change: (piece: string, initials: string) => void;
 }) {
+  const [back, setBack] = useState(false);
   const ref = useRef<HTMLCanvasElement>(null);
   const value = useRef<HTMLSpanElement>(null);
   const old = useRef(price(s));
   const target = price(s);
+  const finishKey = s.join('');
   useEffect(() => {
-    if (s === standard) return;
-    const c = ref.current?.getContext('2d');
-    if (c && ref.current) {
-      portrait(c, 640, 610, { material: s[0], dial: s[1], strap: s[2] });
-      ref.current.style.visibility = 'visible';
-    }
-  }, [s]);
+    const canvas = ref.current;
+    if (!canvas) return;
+    canvas.style.removeProperty('visibility');
+    if (finishKey === '000' || back) return;
+    let active = true;
+    const drawing = canvas.getContext('2d');
+    if (!drawing) return;
+    const plate = new Image();
+    plate.src = `/art/finishes/${finishKey}.webp`;
+    void plate
+      .decode()
+      .then(() => {
+        if (!active) return;
+        drawing.clearRect(0, 0, 820, 820);
+        drawing.drawImage(plate, 0, 0, 820, 820);
+        canvas.style.visibility = 'visible';
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [finishKey, back]);
   useEffect(() => {
     let stop: (() => void) | undefined;
     let alive = true;
@@ -561,15 +646,20 @@ function Config({
         <div className="config-art gallery-frame" id="config-art">
           <img
             loading="lazy"
-            src="/art/hero.webp"
-            width="940"
-            height="960"
+            src={back ? `/art/reverse/${s[0]}${s[2]}.webp` : proof(s)}
+            width="820"
+            height="820"
             alt={`Calibre 01 in ${s.map((option, group) => choices[group].items[option]).join(', ')}`}
           />
-          <canvas ref={ref} width="640" height="610" aria-hidden="true" />
+          <canvas ref={ref} width="820" height="820" aria-hidden="true" />
           <span className="plate-caption">
-            Fig. 03 <i /> Your timepiece
+            Fig. 03 <i /> {back ? 'Exhibition back' : 'Dial side'}
           </span>
+          {back && (
+            <div className="engraving-proof" aria-label="Engraving proof">
+              Nº {piece} / 88 {initials && ` · ${initials}`}
+            </div>
+          )}
         </div>
         <div className="config-options">
           <Label>03 / Configuration</Label>
@@ -598,6 +688,27 @@ function Config({
               </div>
             </fieldset>
           ))}
+          <fieldset>
+            <legend>
+              Caseback <span>/ Number & inscription</span>
+            </legend>
+            <PieceFields piece={piece} initials={initials} change={change} />
+          </fieldset>
+          <button
+            className="flip-link"
+            type="button"
+            aria-pressed={back}
+            onClick={() => {
+              stageState.flip = !back;
+              setBack(!back);
+              if (innerWidth <= 760)
+                document
+                  .querySelector('#config-art')
+                  ?.scrollIntoView({ block: 'center', behavior: 'instant' });
+            }}
+          >
+            {back ? 'Return to dial' : 'Flip to caseback'} ↺
+          </button>
           <div className="config-price">
             <span aria-hidden="true" ref={value}>
               {money(price(standard))}
@@ -610,6 +721,7 @@ function Config({
           <a className="text-link" href="#reserve">
             Reserve this configuration <Icon kind="diagonal" />
           </a>
+          <ShareTools selection={s} piece={piece} />
         </div>
       </div>
     </section>
@@ -701,9 +813,9 @@ function Specs() {
 function Voices() {
   const [paused, set] = useState(false);
   return (
-    <section className="voices" aria-label="Collectors’ viewing notes">
+    <section className="voices" aria-label="Atelier bench notes">
       <div className="wrap voice-head">
-        <Label>Notes from the first viewing</Label>
+        <Label>From the bench book</Label>
         <button onClick={() => set(!paused)} aria-pressed={paused}>
           {paused ? 'Resume' : 'Pause'} notes
         </button>
@@ -735,11 +847,21 @@ function Reserve({
   s,
   intent,
   setIntent,
+  piece,
+  initials,
 }: {
   s: Selection;
   intent: string;
   setIntent: (v: string) => void;
+  piece: string;
+  initials: string;
 }) {
+  const privateRef = inscription(s, piece, initials);
+  function sheet() {
+    try {
+      sessionStorage.setItem('hv-sheet', JSON.stringify({ ref: code(s), piece, initials, intent }));
+    } catch {}
+  }
   const [email, setEmail] = useState(''),
     [error, setError] = useState(''),
     [status, setStatus] = useState('idle'),
@@ -771,8 +893,11 @@ function Reserve({
       email: email.trim(),
       intent,
       configuration: conf,
-      reference: reference(s),
+      reference: privateRef,
+      piece,
+      initials,
       price: money(price(s)),
+      currency: 'USD',
       viewing: preference,
     });
     const controller = new AbortController();
@@ -789,7 +914,7 @@ function Reserve({
         if (!res.ok) throw Error('delivery');
       }
       setReceipt(
-        `HALDEN & VOSS\n${intent}\n${email.trim()}\n${reference(s)}\n${conf}\n${money(price(s))} USD\n${preference ? `Viewing preference: ${preference}\n` : ''}${endpoint ? 'Delivered to the atelier.' : 'Preview copy. This request has not been sent.'}`,
+        `HALDEN & VOSS\n${intent}\n${email.trim()}\n${privateRef}\n${conf}\n${money(price(s))} USD\n${preference ? `Viewing preference: ${preference}\n` : ''}${endpoint ? 'Delivered to the atelier.' : 'Preview copy. This request has not been sent.'}`,
       );
       setStatus('done');
     } catch {
@@ -837,6 +962,16 @@ function Reserve({
           >
             Book a private viewing <Icon kind="diagonal" size={15} />
           </a>
+          <figure className="ledger-window">
+            <img
+              src={proof(s)}
+              loading="lazy"
+              alt="Your selected watch at the allocation desk"
+              width="820"
+              height="820"
+            />
+            <figcaption className="micro">Ledger 01 &nbsp; / &nbsp; Piece {piece} of 88</figcaption>
+          </figure>
         </div>
         <div className="request-box" id="request-form" tabIndex={-1}>
           <div className="paper-invite">
@@ -893,11 +1028,14 @@ function Reserve({
               noValidate
             >
               <input type="hidden" name="form-name" value="atelier-request" />
-              <input type="hidden" name="reference" value={reference(s)} />
+              <input type="hidden" name="reference" value={privateRef} />
+              <input type="hidden" name="piece" value={piece} />
+              <input type="hidden" name="initials" value={initials} />
               <input type="hidden" name="configuration" value={conf} />
               <input type="hidden" name="price" value={money(price(s))} />
+              <input type="hidden" name="currency" value="USD" />
               <div className="form-summary">
-                <span className="micro">Your selection · {reference(s)}</span>
+                <span className="micro">Your selection · {privateRef}</span>
                 <strong>{conf}</strong>
                 <span>{money(price(s))} USD</span>
               </div>
@@ -968,6 +1106,9 @@ function Reserve({
               </button>
             </form>
           )}
+          <a className="sheet-link" onClick={sheet} href="/enquiry.html">
+            Printable enquiry sheet ↗
+          </a>
         </div>
       </div>
     </section>
@@ -986,12 +1127,43 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 export default function App() {
+  const [perf, showPerf] = useState(false);
+  useEffect(() => showPerf(new URLSearchParams(location.search).get('perf') === '1'), []);
   const [selection, setSelection] = useState<Selection>(standard),
+    [piece, setPiece] = useState('01'),
+    [initials, setInitials] = useState(''),
     [chapter, setChapter] = useState(0),
     [intent, setIntent] = useState('Edition reservation'),
     [still, setStill] = useState(false),
     [systemStill, setSystemStill] = useState(false),
     [live, setLive] = useState(false);
+  useEffect(() => {
+    const read = () => {
+      const restored = readEdition(new URL(location.href));
+      stageState.selection = restored.selection;
+      stageState.piece = restored.piece;
+      setSelection(restored.selection);
+      setPiece(restored.piece);
+    };
+    read();
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, []);
+  function syncUrl(s: Selection, number: string) {
+    const url = new URL(location.href);
+    url.searchParams.set('ref', code(s));
+    url.searchParams.set('n', number);
+    if (url.pathname.startsWith('/edition/')) url.pathname = `/edition/${code(s)}/`;
+    history.replaceState(history.state, '', url);
+  }
+  function mark(number: string, text: string) {
+    const letters = sanitize(text);
+    stageState.piece = number;
+    stageState.initials = letters;
+    setPiece(number);
+    setInitials(letters);
+    syncUrl(selection, number);
+  }
   useEffect(() => {
     document.documentElement.classList.add('edition-ready');
     const preference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1086,6 +1258,7 @@ export default function App() {
     const s: Selection = [...selection];
     s[g] = i;
     stageState.selection = s;
+    syncUrl(s, piece);
     setSelection(s);
   }
   return (
@@ -1094,15 +1267,30 @@ export default function App() {
         Skip to content
       </a>
       <Header />
+      {perf && <PerfPanel />}
       <main id="main">
         <Hero still={still} systemStill={systemStill} toggle={toggleMotion} />
         <Figures />
         <Movement chapter={chapter} setChapter={setChapter} />
         <Craft />
-        <Config s={selection} choose={choose} still={still || systemStill} />
+        <Config
+          s={selection}
+          choose={choose}
+          still={still || systemStill}
+          piece={piece}
+          initials={initials}
+          change={mark}
+        />
         <Specs />
+        <Wrist />
         <Voices />
-        <Reserve s={selection} intent={intent} setIntent={setIntent} />
+        <Reserve
+          s={selection}
+          intent={intent}
+          setIntent={setIntent}
+          piece={piece}
+          initials={initials}
+        />
       </main>
       <footer className="wrap footer">
         <Brand />

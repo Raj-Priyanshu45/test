@@ -1,9 +1,10 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { stageState } from './App';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, SplitText);
 ScrollTrigger.config({ ignoreMobileResize: true });
 const ease = 'power3.out',
   stagger = 0.065;
@@ -12,16 +13,27 @@ function intro() {
   let already = false;
   try {
     already = sessionStorage.getItem('hv-intro') === '1';
+    sessionStorage.setItem('hv-intro', '1');
   } catch {}
-  if (already || window.scrollY > 60 || location.hash) return () => {};
+  if (
+    already ||
+    window.scrollY > 60 ||
+    location.hash ||
+    performance.now() > 1380 ||
+    (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+  )
+    return () => {};
   const seal = document.createElement('div');
   seal.className = 'loader-seal';
   seal.setAttribute('aria-hidden', 'true');
+  const ring = document.createElement('div');
+  ring.className = 'loader-ring';
+  seal.append(ring);
   const mark = document.querySelector('.maker-mark')?.cloneNode(true);
-  if (mark) seal.append(mark);
+  if (mark) ring.append(mark);
   const hand = document.createElement('span');
   hand.className = 'loader-hand';
-  seal.append(hand);
+  ring.append(hand);
   document.body.append(seal);
   let done = 0,
     closed = false;
@@ -43,9 +55,27 @@ function intro() {
       sessionStorage.setItem('hv-intro', '1');
     } catch {}
     headline.play();
-    gsap.to(seal, { opacity: 0, scale: 0.88, duration: 0.3, onComplete: () => seal.remove() });
+    gsap.to(seal, {
+      clipPath: 'inset(0 0 100% 0)',
+      duration: 0.28,
+      ease: 'power2.inOut',
+      onComplete: () => seal.remove(),
+    });
   }
-  const deadline = window.setTimeout(end, 1700);
+  const deadline = window.setTimeout(end, Math.max(0, 1400 - performance.now()));
+  const hardStop = window.setTimeout(
+    () => {
+      end();
+      seal.remove();
+    },
+    Math.max(0, 1700 - performance.now()),
+  );
+  const skip = () => {
+    end();
+    seal.remove();
+  };
+  window.addEventListener('keydown', skip, { once: true });
+  window.addEventListener('pointerdown', skip, { once: true });
   const jobs = [
     (document.querySelector('.hero-plate') as HTMLImageElement)?.decode(),
     document.fonts.ready,
@@ -70,6 +100,9 @@ function intro() {
   return () => {
     closed = true;
     clearTimeout(deadline);
+    clearTimeout(hardStop);
+    window.removeEventListener('keydown', skip);
+    window.removeEventListener('pointerdown', skip);
     gsap.killTweensOf(tw);
     gsap.killTweensOf(seal);
     tw.kill();
@@ -184,7 +217,10 @@ export function attachMotion(setChapter: (i: number) => void) {
           const enter = index === 0 ? 1 : clamp((position - index + 0.11) / 0.22);
           const exit = index === 3 ? 1 : clamp((index + 1.11 - position) / 0.22);
           fades[index](Math.min(enter, exit));
-          if (chapter !== next) caption.setAttribute('aria-hidden', String(index !== next));
+          if (chapter !== next) {
+            caption.setAttribute('aria-hidden', String(index !== next));
+            caption.inert = index !== next;
+          }
         });
         if (chapter !== next) {
           chapter = next;
@@ -203,7 +239,12 @@ export function attachMotion(setChapter: (i: number) => void) {
       });
       const rails = new Map<string, ScrollTrigger>([['movement', driver]]);
       readMovement(driver);
-      cleanups.push(() => captions.forEach((caption) => caption.removeAttribute('aria-hidden')));
+      cleanups.push(() =>
+        captions.forEach((caption) => {
+          caption.removeAttribute('aria-hidden');
+          caption.inert = false;
+        }),
+      );
       stageState.chapterJump = (i) => {
         stageState.progress = (i + 0.5) / 4;
         go(driver.start + (driver.end - driver.start) * stageState.progress);
@@ -271,6 +312,68 @@ export function attachMotion(setChapter: (i: number) => void) {
           gsap.set('.progress-track span', { clearProps: 'transform' });
         });
       }
+      const topOf = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect().top + scrollY;
+      const travel = { fraction: 0 };
+      let anchors: number[] = [],
+        windows: number[][] = [],
+        ledgerCentre = 0,
+        extent = 0;
+      const survey = () => {
+        extent = ScrollTrigger.maxScroll(window);
+        const config = topOf('#configure'),
+          reserve = topOf('#reserve');
+        const ledger = document.querySelector('.ledger-window')!.getBoundingClientRect();
+        ledgerCentre = scrollY + ledger.top + ledger.height * 0.49;
+        anchors = [0, driver.start, driver.end, config, reserve];
+        windows = [
+          [0, topOf('.numbers')],
+          [topOf('#movement'), topOf('#craft')],
+          [config, topOf('#specifications')],
+          [reserve, topOf('footer')],
+        ];
+      };
+      const readWorld = () => {
+        if (!anchors.length) return;
+        const position = travel.fraction * extent;
+        let index = 1;
+        while (index < anchors.length - 1 && position > anchors[index]) index++;
+        stageState.rail =
+          index -
+          1 +
+          clamp((position - anchors[index - 1]) / Math.max(1, anchors[index] - anchors[index - 1]));
+        const centre = position + innerHeight * 0.5;
+        stageState.ledgerY = 1 - (2 * (ledgerCentre - position)) / innerHeight;
+        const activeWindow = windows.findIndex(([start, end]) => centre >= start && centre < end);
+        stageState.section = ['hero', 'movement', 'config', 'reserve'][activeWindow] || '';
+        if (activeWindow === 0) stageState.offsetY = (2 * position) / innerHeight;
+        else if (activeWindow >= 0) {
+          const [start, end] = windows[activeWindow];
+          stageState.offsetY =
+            (2 * (Math.min(0, position - start) + Math.max(0, position + innerHeight - end))) /
+            innerHeight;
+        }
+      };
+      survey();
+      gsap.fromTo(
+        travel,
+        { fraction: 0 },
+        {
+          fraction: 1,
+          ease: 'none',
+          onUpdate: readWorld,
+          scrollTrigger: {
+            start: 0,
+            end: 'max',
+            scrub: true,
+            invalidateOnRefresh: true,
+            onRefresh: () => {
+              survey();
+              readWorld();
+            },
+          },
+        },
+      );
       for (const exposure of document.querySelectorAll('.exposure > span')) {
         gsap.fromTo(
           exposure,
@@ -312,16 +415,39 @@ export function attachMotion(setChapter: (i: number) => void) {
         ease,
         scrollTrigger: { trigger: '.specs table', start: 'top 88%', once: true },
       });
-      for (const el of document.querySelectorAll(
-        '.section-head h2,.configure h2,.specs h2,.reserve h2',
-      ))
-        gsap.from(el, {
-          y: 15,
-          opacity: 0.32,
-          duration: 0.52,
-          ease,
-          scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+      for (const title of document.querySelectorAll<HTMLElement>(
+        '.hero h1 .mask > *, .section h2',
+      )) {
+        const hero = !!title.closest('h1');
+        const split = SplitText.create(title, {
+          type: hero ? 'words,chars' : 'lines,words',
+          tag: 'span',
+          aria: hero ? 'hidden' : 'auto',
+          autoSplit: true,
+          onSplit(self) {
+            return hero
+              ? gsap.to(self.chars, {
+                  yPercent: -16,
+                  stagger: 0.015,
+                  ease: 'none',
+                  scrollTrigger: {
+                    trigger: '.hero',
+                    start: '25% top',
+                    end: 'bottom top',
+                    scrub: true,
+                  },
+                })
+              : gsap.from(self.words, {
+                  yPercent: 22,
+                  opacity: 0.52,
+                  stagger: 0.04,
+                  ease: 'none',
+                  scrollTrigger: { trigger: title, start: 'top 98%', end: 'top 76%', scrub: true },
+                });
+          },
         });
+        cleanups.push(() => split.revert());
+      }
       const strip = document.querySelector<HTMLElement>('.voice-window')!,
         stripTrack = strip.querySelector<HTMLElement>('.voice-track')!;
       let offset = 0,

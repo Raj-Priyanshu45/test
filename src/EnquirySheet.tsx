@@ -1,4 +1,4 @@
-import { choices, money, price, reference, type Selection } from './content';
+import { choices, code, money, pieces, price, reference, taken, type Selection } from './content';
 import { endpoint, netlifyForms } from './requests';
 
 export default function EnquirySheet() {
@@ -13,7 +13,13 @@ export default function EnquirySheet() {
                 const selection: Selection = [caseIndex, dialIndex, strapIndex];
                 const description = `${reference(selection)} · ${material} / ${dial} / ${strap} · ${money(price(selection))} USD`;
                 return (
-                  <option key={reference(selection)} value={description}>
+                  <option
+                    key={reference(selection)}
+                    value={description}
+                    data-code={code(selection)}
+                    data-reference={reference(selection)}
+                    data-price={money(price(selection))}
+                  >
                     {description}
                   </option>
                 );
@@ -22,6 +28,22 @@ export default function EnquirySheet() {
           </optgroup>
         ))}
       </select>
+      <label htmlFor="sheet-piece">Edition number</label>
+      <select id="sheet-piece" name="piece">
+        {pieces.map((piece) => (
+          <option key={piece} value={piece} disabled={taken.has(piece)}>
+            {piece} / 88{taken.has(piece) ? ' — allocated' : ''}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="sheet-initials">Caseback initials (optional, up to three letters A–Z)</label>
+      <input
+        id="sheet-initials"
+        name="initials"
+        maxLength={3}
+        pattern="[A-Za-z]{0,3}"
+        autoComplete="off"
+      />
       <label htmlFor="sheet-intent">Enquiry type</label>
       <select id="sheet-intent" name="intent">
         <option>Edition reservation</option>
@@ -70,6 +92,7 @@ export default function EnquirySheet() {
               <input type="hidden" name="form-name" value="atelier-request" />
               <input type="hidden" name="reference" value="" />
               <input type="hidden" name="price" value="" />
+              <input type="hidden" name="currency" value="USD" />
               {fields}
               <button type="submit">Send enquiry to the atelier</button>
             </form>
@@ -84,6 +107,11 @@ export default function EnquirySheet() {
           )}
           <footer>HV–01 · Vallée de Joux, Switzerland</footer>
         </main>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(()=>{const get=id=>document.getElementById(id),select=get('sheet-reference'),piece=get('sheet-piece'),letters=get('sheet-initials'),intent=get('sheet-intent');try{const stored=JSON.parse(sessionStorage.getItem('hv-sheet')||'null');sessionStorage.removeItem('hv-sheet');if(stored){const option=Array.from(select.options).find(o=>o.dataset.code===stored.ref);if(option)select.value=option.value;if(Array.from(piece.options).some(o=>!o.disabled&&o.value===stored.piece))piece.value=stored.piece;letters.value=String(stored.initials||'');if(stored.intent==='Private viewing')intent.value=stored.intent;}}catch{}if(location.hash==='#viewing')intent.value='Private viewing';function sync(){letters.value=letters.value.replace(/[^A-Za-z]/g,'').toUpperCase().slice(0,3);const option=select.selectedOptions[0],form=select.form;if(form){form.elements.reference.value=option.dataset.reference+' · Nº '+piece.value+'/88'+(letters.value?' · '+letters.value:'');form.elements.price.value=option.dataset.price;}}document.addEventListener('input',sync);document.addEventListener('change',sync);select.form?.addEventListener('submit',sync);sync()})();`,
+          }}
+        />
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { face, leather } from '../art.js';
 import { wheels } from './gearing';
+import { watchTime } from './time';
 const tau = Math.PI * 2;
 const cases = ['#aeb7b5', '#d19a78', '#4b5151'],
   leathers = ['#302a24', '#60422f', '#354442'];
@@ -105,6 +106,48 @@ function dialTexture(index: number) {
     face(c, index, false, true);
   });
 }
+function dialNormal() {
+  const texture = mapTexture(512, (context) => {
+    const pixels = context.createImageData(512, 512);
+    const height = (x: number, y: number) =>
+      Math.sin(Math.hypot(x, y) * 0.96 + 2.3 * Math.sin(14 * Math.atan2(y, x))) * 0.47 +
+      Math.cos((x - y) * 0.48) * 0.22;
+    for (let row = 0; row < 512; row++)
+      for (let col = 0; col < 512; col++) {
+        const x = col - 256,
+          y = row - 256,
+          dx = height(x - 1, y) - height(x + 1, y),
+          dy = height(x, y + 1) - height(x, y - 1),
+          len = Math.hypot(dx, dy, 1);
+        pixels.data.set(
+          [128 + (127 * dx) / len, 128 + (127 * dy) / len, 128 + 127 / len, 255],
+          (row * 512 + col) * 4,
+        );
+      }
+    context.putImageData(pixels, 0, 0);
+  });
+  texture.colorSpace = T.NoColorSpace;
+  return texture;
+}
+function turnedCase() {
+  const profile = [
+    [1.34, -0.17],
+    [1.43, -0.17],
+    [1.495, -0.12],
+    [1.51, -0.09],
+    [1.51, 0.056],
+    [1.495, 0.092],
+    [1.458, 0.127],
+    [1.39, 0.153],
+    [1.35, 0.144],
+    [1.34, -0.17],
+  ];
+  const geometry = new T.LatheGeometry(
+    profile.map(([radius, height]) => new T.Vector2(radius, height)),
+    128,
+  );
+  return geometry.rotateX(Math.PI / 2);
+}
 // Canvas artwork uses top-left Y. Map the planar face explicitly onto the engraved dial.
 function dialGeometry() {
   const s = new T.Shape();
@@ -167,7 +210,7 @@ export function buildWatch() {
     dark = alloy('#202923', 0.46),
     ivory = alloy('#ecdeb6', 0.25, 0.64);
   const gearMeshes: T.Group[] = [];
-  add(body, relief(ringShape(1.51, 1.34), 0.21, 0.025), metal, 0, 0, -0.13);
+  add(body, turnedCase(), metal);
   add(body, roundRing(1.458, 0.049), polished, 0, 0, 0.105);
   add(body, roundRing(1.389, 0.027), metal, 0, 0, 0.156);
   add(body, roundRing(1.49, 0.026), metal, 0, 0, -0.117);
@@ -183,7 +226,22 @@ export function buildWatch() {
         [0.7 * sx, 1.76 * sy],
         [0.63 * sx, 1.38 * sy],
       ]);
-      add(body, relief(shape, 0.115, 0.025), metal, 0, 0, -0.1);
+      const lug = new T.ExtrudeGeometry(shape, {
+        depth: 0.13,
+        bevelSize: 0.026,
+        bevelThickness: 0.027,
+        bevelSegments: 3,
+        steps: 1,
+      });
+      const positions = lug.getAttribute('position');
+      for (let vertex = 0; vertex < positions.count; vertex++)
+        positions.setZ(
+          vertex,
+          positions.getZ(vertex) -
+            0.31 * Math.max(0, Math.abs(positions.getY(vertex)) - 1.12) ** 1.35,
+        );
+      lug.computeVertexNormals();
+      add(body, lug, metal, 0, 0, -0.07);
     }
   const leatherMap = mapTexture(512, (c) => leather(c, 0, 0, 512, 512, '#afa79c'));
   const weaveMap = mapTexture(512, (c) => {
@@ -206,11 +264,14 @@ export function buildWatch() {
     side: T.DoubleSide,
   });
   for (const sign of [-1, 1]) add(body, strapGeometry(sign), strapMat);
-  const crown = add(body, new T.CylinderGeometry(0.14, 0.14, 0.2, 40), metal, 1.58, 0, -0.015);
+  const winder = new T.Group();
+  body.add(winder);
+  winder.position.set(1.58, 0, -0.015);
+  const crown = add(winder, new T.CylinderGeometry(0.14, 0.14, 0.2, 40), metal);
   crown.rotation.z = Math.PI / 2;
-  repeat(body, new T.CylinderGeometry(0.012, 0.012, 0.185, 5), polished, 28, (part, index) => {
+  repeat(winder, new T.CylinderGeometry(0.012, 0.012, 0.185, 5), polished, 28, (part, index) => {
     const angle = (index * tau) / 28;
-    part.position.set(1.59, 0.138 * Math.sin(angle), -0.015 + 0.138 * Math.cos(angle));
+    part.position.set(0.01, 0.138 * Math.sin(angle), 0.138 * Math.cos(angle));
     part.rotation.z = Math.PI / 2;
   });
   const maps = new Map<number, T.CanvasTexture>();
@@ -218,8 +279,11 @@ export function buildWatch() {
     if (!maps.has(index)) maps.set(index, dialTexture(index));
     return maps.get(index)!;
   };
+  const normal = dialNormal();
   const dialMat = new T.MeshStandardMaterial({
     color: 0xffffff,
+    normalMap: normal,
+    normalScale: new T.Vector2(0.21, 0.21),
     map: finish(0),
     roughness: 0.47,
     metalness: 0.29,
@@ -268,29 +332,81 @@ export function buildWatch() {
       0.011,
       0.003,
     );
-    add(hands, g, ivory, 0, 0, 0.167 + (length > 0.9 ? 0.025 : 0)).rotation.z = a;
+    const blade = add(hands, g, ivory, 0, 0, 0.167 + (length > 0.9 ? 0.025 : 0));
+    blade.rotation.z = a;
+    return blade;
   }
-  hand(0.76, 0.051, Math.PI / 3.1);
-  hand(1.05, 0.034, -Math.PI / 3.04);
+  const hourHand = hand(0.76, 0.051, Math.PI / 3.1);
+  const minuteHand = hand(1.05, 0.034, -Math.PI / 3.04);
   const second = add(hands, new T.BoxGeometry(0.008, 1.36, 0.008), gold, 0, 0, 0.209);
   second.geometry.translate(0, 0.47, 0);
   second.rotation.z = -2.9;
   add(hands, disc(0.048, 0.035, 28), gold, 0, 0, 0.221);
-  const glass = new T.MeshPhysicalMaterial({
-    color: '#cbefed',
+  const glass = new T.ShaderMaterial({
     transparent: true,
-    opacity: 0.034,
-    metalness: 0.1,
-    roughness: 0.08,
-    clearcoat: 1,
     depthWrite: false,
-    side: T.DoubleSide,
+    vertexShader: `varying vec3 sight; varying vec3 normalEye; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); sight=-v.xyz;normalEye=normalMatrix*normal;gl_Position=projectionMatrix*v; }`,
+    fragmentShader: `varying vec3 sight; varying vec3 normalEye; void main(){vec3 v=normalize(sight), n=normalize(normalEye);vec3 ray=refract(-v,n,1./1.76);float edge=pow(1.-abs(dot(n,v)),3.);float strip=pow(max(0.,1.-abs(ray.x*.9+ray.y+.31)),23.);gl_FragColor=vec4(mix(vec3(.35,.56,.59),vec3(.90,.93,.78),strip),.018+edge*.29+strip*.08);\n#include <colorspace_fragment>\n}`,
   });
-  add(crystal, disc(1.366, 0.018), glass, 0, 0, 0.243);
+  add(crystal, disc(1.366, 0.063), glass, 0, 0, 0.263);
   add(crystal, roundRing(1.362, 0.008), polished, 0, 0, 0.234);
   add(glassBack, roundRing(1.37, 0.062), metal, 0, 0, -0.204);
+  add(glassBack, roundRing(1.25, 0.026), polished, 0, 0, -0.229);
+  add(glassBack, roundRing(0.97, 0.014), gold, 0, 0, -0.193);
+  const rearPont = polygon([
+    [-0.89, 0.34],
+    [-0.81, 0.49],
+    [-0.37, 0.67],
+    [0.37, 0.65],
+    [0.86, 0.41],
+    [0.93, 0.24],
+    [0.79, 0.22],
+    [0.29, 0.43],
+    [-0.33, 0.45],
+    [-0.77, 0.26],
+  ]);
+  add(base, relief(rearPont, 0.026, 0.014), alloy('#b6a88b', 0.31, 0.68), 0, 0, -0.218);
+  for (const side of [-1, 1]) add(base, disc(0.048, 0.019, 20), blued, side * 0.78, 0.35, -0.228);
   add(glassBack, disc(1.33, 0.012), glass, 0, 0, -0.205);
-  add(base, disc(1.33, 0.055), dark, 0, 0, -0.156);
+  const stamp = mapTexture(512, () => {}),
+    stamping = (stamp.image as HTMLCanvasElement).getContext('2d')!;
+  const inscription = add(
+    glassBack,
+    new T.PlaneGeometry(2.65, 2.65),
+    new T.MeshBasicMaterial({ map: stamp, transparent: true, depthWrite: false }),
+    0,
+    0,
+    -0.231,
+  );
+  inscription.rotation.y = Math.PI;
+  inscription.renderOrder = 3;
+  let signed = '';
+  function engrave(piece: string, initials: string) {
+    const text = `Nº ${piece} / 88${initials ? '   ·   ' + initials : ''}`;
+    if (text === signed) return;
+    signed = text;
+    stamping.clearRect(0, 0, 512, 512);
+    if (!piece) {
+      stamp.needsUpdate = true;
+      return;
+    }
+    stamping.save();
+    stamping.translate(256, 256);
+    stamping.textAlign = 'center';
+    stamping.font = '600 23px Georgia, serif';
+    for (const [index, letter] of Array.from(text).entries()) {
+      stamping.save();
+      stamping.rotate(-0.078 * (index - (text.length - 1) / 2));
+      stamping.fillStyle = '#28271e';
+      stamping.fillText(letter, 0, 201);
+      stamping.fillStyle = '#eee0b8';
+      stamping.fillText(letter, 0, 199);
+      stamping.restore();
+    }
+    stamping.restore();
+    stamp.needsUpdate = true;
+  }
+  add(base, relief(ringShape(1.33, 0.97), 0.055, 0.009), dark, 0, 0, -0.182);
   repeat(base, disc(0.08, 0.008, 20), ridge, 18, (part, index) => {
     const angle = (index * tau) / 18;
     part.position.set(1.15 * Math.cos(angle), 1.15 * Math.sin(angle), -0.12);
@@ -426,6 +542,15 @@ export function buildWatch() {
     new T.LineBasicMaterial({ color: '#7788a2' }),
   );
   balance.add(spring);
+  const floorMaterial = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { dial: { value: finish(0) } },
+    vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 vUv;uniform sampler2D dial;void main(){vec2 p=(vUv-.5)*vec2(2.2,2.9);float contact=exp(-5.*dot(p,p))+ .42*exp(-20.*p.x*p.x-2.*p.y*p.y);vec2 uv=vec2(p.x+.48,.58-p.y);vec3 image=vec3(0.);for(int i=0;i<6;i++){float a=float(i)*1.047;image+=texture2D(dial,clamp(uv+.035*vec2(cos(a),sin(a)),0.,1.)).rgb/6.;}float ghost=.13*exp(-3.*dot(p,p));gl_FragColor=vec4(mix(vec3(.006,.009,.007),image,ghost*2.),min(.52,contact*.56)+ghost);\n#include <colorspace_fragment>\n}`,
+  });
+  const floor = add(root, new T.PlaneGeometry(6.2, 7.8), floorMaterial, 0.17, -0.22, -1.36);
+  floor.renderOrder = -1;
   root.traverse((obj) => {
     if (obj instanceof T.Mesh) {
       obj.castShadow = true;
@@ -437,6 +562,7 @@ export function buildWatch() {
   const caseTarget = new T.Color(),
     strapTarget = new T.Color();
   function configure(s: number[], delta: number) {
+    floorMaterial.uniforms.dial.value = finish(s[1]);
     metal.color.lerp(caseTarget.set(cases[s[0]]), 1 - Math.exp(-delta * 8));
     polished.color.lerp(caseTarget.multiplyScalar(1.32), 1 - Math.exp(-delta * 8));
     const surface = s[2] === 2 ? weaveMap : leatherMap;
@@ -463,12 +589,21 @@ export function buildWatch() {
       }
     }
   }
-  function pose(explode: number, drive: number) {
+  function pose(
+    explode: number,
+    scrollDrive: number,
+    clock: ReturnType<typeof watchTime>,
+    turns: number,
+    beatScale: number,
+  ) {
+    const drive = clock.drive + scrollDrive;
+    winder.rotation.x = turns * tau;
+    floor.visible = explode < 0.12;
     body.position.z = -0.46 * explode;
     crystal.position.z = 2.08 * explode;
     dial.position.z = 1.42 * explode;
     hands.position.z = 1.78 * explode;
-    dial.position.x = hands.position.x = -0.23 * explode;
+    dial.position.x = hands.position.x = -0.68 * explode;
     base.position.z = -0.72 * explode;
     barrels.position.z = -0.48 * explode;
     glassBack.position.z = -1.12 * explode;
@@ -478,12 +613,14 @@ export function buildWatch() {
       g.position.z = -0.067 + (i - 2) * 0.135 * explode;
     });
     cage.position.z = 0.025 + 0.51 * explode;
-    rotator.rotation.z = drive * 0.2;
+    rotator.rotation.z = clock.cage;
     balance.position.z = explode * 0.18;
     lever.position.z = -0.005 - explode * 0.14;
-    balance.rotation.z = Math.sin(drive * 48) * 0.68;
-    lever.rotation.z = Math.sin(drive * 48) * 0.17;
-    second.rotation.z = -2.9 - drive * 0.2;
+    balance.rotation.z = clock.beat * 0.16 * beatScale;
+    lever.rotation.z = clock.beat * 0.07 * beatScale;
+    hourHand.rotation.z = clock.hour;
+    minuteHand.rotation.z = clock.minute;
+    second.rotation.z = clock.second;
   }
   function dispose() {
     const geos = new Set<T.BufferGeometry>(),
@@ -497,7 +634,8 @@ export function buildWatch() {
     });
     for (const g of geos) g.dispose();
     for (const m of mats) m.dispose();
-    for (const texture of [...maps.values(), leatherMap, weaveMap]) texture.dispose();
+    for (const texture of [...maps.values(), leatherMap, weaveMap, normal, stamp])
+      texture.dispose();
   }
-  return { root, configure, pose, dispose };
+  return { root, configure, engrave, pose, dispose };
 }

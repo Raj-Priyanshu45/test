@@ -23,31 +23,18 @@ try {
     return tile.toDataURL('image/png').split(',')[1];
   });
   await writeFile(join(directory, 'grain.png'), Buffer.from(grain, 'base64'));
-  const assets = [
-    ['hero', 940, 960, 'hero'],
-    ['front', 700, 650, 'front'],
-    ['back', 700, 650, 'back'],
-    ...Array.from({ length: 5 }, (_, i) => [`craft-${i}`, 800, 540, 'macro', i]),
-  ];
-  for (const [name, w, h, kind, index] of assets) {
-    const url = await page.evaluate(
-      ({ w, h, kind, index }) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const c = canvas.getContext('2d');
-        if (kind === 'macro') macro(c, w, h, index);
-        else if (kind === 'hero') portrait(c, w, h);
-        else {
-          c.translate(w * 0.49, h * 0.5);
-          c.scale(w / 392, w / 392);
-          watch(c, { straight: true, view: kind === 'back' ? 1 : 0 });
-        }
-        return canvas.toDataURL('image/webp', 0.9);
-      },
-      { w, h, kind, index },
+  for (let index = 0; index < 5; index++) {
+    const url = await page.evaluate((plate) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 540;
+      macro(canvas.getContext('2d'), canvas.width, canvas.height, plate);
+      return canvas.toDataURL('image/webp', 0.9);
+    }, index);
+    await writeFile(
+      join(directory, `craft-${index}.webp`),
+      Buffer.from(url.split(',')[1], 'base64'),
     );
-    await writeFile(join(directory, `${name}.webp`), Buffer.from(url.split(',')[1], 'base64'));
   }
 } finally {
   await browser.close();

@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "Halden & Voss · Calibre 01",
+  "short_name": "Calibre 01",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#101311",
+  "theme_color": "#101311",
+  "icons": [{ "src": "/mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

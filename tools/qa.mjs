@@ -9,6 +9,7 @@ import { extname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { wheels } from '../src/scene/gearing.ts';
+import { code, inscription } from '../src/content.ts';
 const require = createRequire(import.meta.url);
 const out = '.qa';
 await mkdir(out, { recursive: true });
@@ -283,6 +284,8 @@ try {
   await test('Reduced motion reads every chapter and all 36 configurations', async () => {
     assert.equal(await calm.locator('.chapter:visible').count(), 4);
     assert.equal(await calm.locator('.scene-shell').count(), 0);
+    await calm.locator('.piece-fields select').selectOption('42');
+    await calm.getByLabel('Caseback initials').fill('!a-b.çC');
     for (let c = 0; c < 3; c++) {
       for (let d = 0; d < 4; d++) {
         for (let s = 0; s < 3; s++) {
@@ -292,12 +295,23 @@ try {
             .locator('.swatches input:checked')
             .evaluateAll((a) => a.map((x) => x.getAttribute('aria-label')).join(' / '));
           assert.equal(await calm.locator('.form-summary strong').textContent(), names);
+          const selection = [c, d, s];
+          assert.equal(
+            await calm.locator('[name=reference]').inputValue(),
+            inscription(selection, '42', 'ABC'),
+          );
+          assert.equal(await calm.locator('[name=piece]').inputValue(), '42');
+          assert.equal(await calm.locator('[name=initials]').inputValue(), 'ABC');
+          const restored = new URL(calm.url());
+          assert.equal(restored.searchParams.get('ref'), code(selection));
+          assert.equal(restored.searchParams.get('n'), '42');
+          assert.ok(!restored.href.includes('ABC'));
         }
       }
     }
   });
   await test('Keyboard comparison and request validation, reservation, viewing, download', async () => {
-    const slider = calm.getByRole('slider');
+    const slider = calm.getByRole('slider', { name: 'Dial side versus exposed movement' });
     await slider.focus();
     await slider.press('ArrowRight');
     assert.equal(await slider.inputValue(), '51');
@@ -516,6 +530,8 @@ try {
       );
       await edition.goto(address);
       await edition.getByRole('radio', { name: 'Black DLC titanium' }).check();
+      await edition.locator('.piece-fields select').selectOption('42');
+      await edition.getByLabel('Caseback initials').fill('!j9v');
       await edition.getByRole('link', { name: 'Book a private viewing' }).click();
       await edition.locator('#email').fill('collector@example.test');
       await edition.locator('#viewing').selectOption('Weekday afternoon');
@@ -525,8 +541,11 @@ try {
       assert.equal(await edition.locator('#email').inputValue(), 'collector@example.test');
       await send.click();
       await edition.getByRole('heading', { name: 'Request received.' }).waitFor();
-      assert.equal(fields.get('reference'), 'HV–01.DL.PT.ON');
+      assert.equal(fields.get('reference'), 'HV–01.DL.PT.ON · Nº 42/88 · JV');
+      assert.equal(fields.get('piece'), '42');
+      assert.equal(fields.get('initials'), 'JV');
       assert.equal(fields.get('price'), '$39,800');
+      assert.equal(fields.get('currency'), 'USD');
       assert.equal(fields.get('viewing'), 'Weekday afternoon');
       assert.equal(fields.get('form-name'), 'atelier-request');
     } finally {

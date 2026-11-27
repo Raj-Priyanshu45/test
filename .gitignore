@@ -1,3 +1,7 @@
 node_modules/
 dist/
-.qa/
+.generated/
+public/og/
+.qa/*
+!.qa/review/
+.qa/review/**/*.png
